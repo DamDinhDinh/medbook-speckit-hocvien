@@ -6,6 +6,10 @@ const DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh";
 // slots.date + start_time là giờ địa phương không kèm múi giờ -> quy đổi bằng `at time zone $3`.
 // `client` tùy chọn để T06 gọi trong transaction của nó.
 async function findBestCandidateForSlot(slotId, leadMinutes, { client, timezone = DEFAULT_TIMEZONE } = {}) {
+  // null/undefined làm điều kiện lead time thành NULL (luôn rỗng, im lặng); số âm cho phép slot đã qua giờ.
+  if (!Number.isInteger(leadMinutes) || leadMinutes < 0) {
+    throw new TypeError(`leadMinutes phải là số nguyên >= 0, nhận: ${leadMinutes}`);
+  }
   const sql = `
     select
       w.id,

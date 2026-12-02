@@ -71,6 +71,13 @@ test("UT-05 WL-BR-03: leadMinutes = 0 vẫn được truyền nguyên (không b�
   assert.equal(calls.pool[0].params[1], 0);
 });
 
+test("UT-19 WL-BR-03/AC-03.4: leadMinutes thiếu, âm hoặc không phải số nguyên -> TypeError, không chạm DB", async () => {
+  for (const bad of [undefined, null, -1, 1.5, "30", NaN]) {
+    await assert.rejects(() => findBestCandidateForSlot(1, bad), TypeError);
+  }
+  assert.equal(calls.pool.length, 0);
+});
+
 test("UT-06 T06: có `client` -> chạy trên client (transaction), không dùng pool, đọc `.rows`", async () => {
   clientRows = [{ id: 9, patientId: 5, preferredType: "in_person" }];
   const client = fakeClient();
