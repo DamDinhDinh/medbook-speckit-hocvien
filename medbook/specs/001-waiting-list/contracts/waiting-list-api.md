@@ -98,7 +98,7 @@
   - `400`: Thiếu hoặc sai `priority` (ngoài `urgent`, `high`, `normal`).
   - `403`: Không phải `staff`.
   - `404`: Không tìm thấy yêu cầu chờ.
-  - `409`: Yêu cầu chờ đã kết thúc (`fulfilled`/`cancelled`/`expired`), không thể đổi ưu tiên.
+  - `409`: Yêu cầu chờ đã kết thúc (`fulfilled`/`cancelled`), không thể đổi ưu tiên.
 
 ---
 

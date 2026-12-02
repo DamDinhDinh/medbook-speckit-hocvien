@@ -42,7 +42,7 @@ users           (1) ◄──── (N) notifications
 | `priority_reason` | `text` | `null` | Lý do gán/điều chỉnh mức ưu tiên (nhân viên nhập) |
 | `priority_updated_by` | `integer` | `null references users(id)` | Nhân viên cập nhật mức ưu tiên gần nhất |
 | `priority_updated_at` | `timestamptz` | `null` | Thời điểm cập nhật mức ưu tiên gần nhất |
-| `status` | `varchar(20)` | `not null default 'waiting' check (status in ('waiting', 'offered', 'fulfilled', 'cancelled', 'expired'))` | Trạng thái yêu cầu chờ |
+| `status` | `varchar(20)` | `not null default 'waiting' check (status in ('waiting', 'offered', 'fulfilled', 'cancelled'))` | Trạng thái yêu cầu chờ |
 | `created_by_user_id` | `integer` | `not null references users(id)` | Tài khoản tạo yêu cầu (bệnh nhân hoặc nhân viên tạo hộ) |
 | `created_at` | `timestamptz` | `not null default now()` | Thời điểm vào danh sách chờ (dùng để xếp hạng) |
 | `updated_at` | `timestamptz` | `not null default now()` | Thời điểm cập nhật gần nhất |

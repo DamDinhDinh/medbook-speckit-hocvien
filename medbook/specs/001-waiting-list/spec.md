@@ -18,6 +18,14 @@
 - Q: Xử lý thế nào khi bệnh nhân có lịch trùng giờ hoặc từ chối đề xuất? → A: Bệnh nhân đã có lịch trùng giờ (hoặc đang giữ đề xuất `pending` khác trùng giờ) thì bỏ qua và xét người kế tiếp; khi từ chối hoặc hết hạn thì chuyển người kế tiếp, đồng thời bệnh nhân đã từ chối hoặc hết hạn không được đề xuất lại đúng slot đó.
 - Q: Kênh thông báo cho bệnh nhân/nhân viên và việc giữ slot trong thời gian chờ phản hồi thực hiện ra sao? → A: Thông báo trong ứng dụng (bệnh nhân polling `GET /api/my-offers`), không SMS/email; slot được giữ riêng cho bệnh nhân đang nhận đề xuất trong `X` phút (ẩn/khóa đặt với người ngoài) cho đến khi hết hàng chờ mới mở công khai.
 
+### Session 2026-12-02
+
+- Q: Thông báo `waitlist_*` gửi cho nhân viên nào? → A: Tất cả tài khoản `role = 'staff'` (hệ thống chỉ có 2 vai trò patient/staff, không phân công nhân viên phụ trách).
+- Q: Một bệnh nhân được có tối đa bao nhiêu yêu cầu chờ đang hoạt động? → A: Không giới hạn (đã có luật chặn đề xuất trùng giờ).
+- Q: Bệnh nhân từ chối/hết hạn nhiều lần thì sao? → A: Yêu cầu chờ giữ `waiting` cho đến khi bệnh nhân hoặc nhân viên hủy; không tự đóng theo số lần.
+- Q: Độ trễ hết hạn do sweeper? → A: Chấp nhận trễ tối đa 1 chu kỳ quét (`OFFER_SWEEP_INTERVAL_MS`, mặc định 15 giây) sau mốc `X` phút; vẫn đạt SC-002.
+- Q: Các quy tắc bổ sung từ rà soát (`03-requirement-review-notes.md`)? → A: Xác nhận: `APP_TIMEZONE = Asia/Ho_Chi_Minh`; lọc `desired_date_from..to`; chặn đề xuất lại cùng slot sau `declined`/`expired`; từ chối `403` nếu bệnh nhân tự gửi `priority != 'normal'`. *(Human, 2026-12-02)*
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Bệnh nhân đăng ký danh sách chờ và phản hồi đề xuất khung giờ trống (Priority: P1)

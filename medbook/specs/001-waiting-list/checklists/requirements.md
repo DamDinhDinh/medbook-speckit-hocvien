@@ -32,7 +32,7 @@
 ## Notes
 
 - Cả 3 điểm `[NEEDS CLARIFICATION]` đã được Product Owner chốt ngày 2026-11-25:
-  1. Xếp hạng ứng viên: Mức ưu tiên y tế cao nhất → Khớp đúng bác sĩ trước chuyên khoa → Thời gian chờ lâu nhất (FIFO).
-  2. Thời hạn phản hồi `X`: Mặc định 15 phút, nhân viên được phép thay đổi trên giao diện quản trị.
+  1. Xếp hạng ứng viên: `priority` (urgent > high > normal) → `created_at ASC` → `id ASC`; `doctor_id` chỉ là điều kiện lọc khi bệnh nhân chọn bác sĩ (xem `spec.md` FR-004).
+  2. Thời hạn phản hồi `X`: Mặc định 15 phút, cấu hình qua biến môi trường `OFFER_TTL_MINUTES` (không có UI quản trị; xem `spec.md` FR-005).
   3. Bảo vệ slot: Tạm giữ riêng cho bệnh nhân đang nhận đề xuất trong `X` phút (ẩn/khóa đặt với người ngoài); hết hạn/từ chối chuyển tiếp ứng viên kế tiếp; chỉ mở công khai khi hết ứng viên phù hợp.
 - Đặc tả sẵn sàng chuyển sang bước `/speckit-clarify` hoặc `/speckit-plan`.
