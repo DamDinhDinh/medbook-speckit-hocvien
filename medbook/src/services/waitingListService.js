@@ -215,6 +215,8 @@ async function cancelEntry({ entryId, user }) {
   let committed = false;
   try {
     await client.query("begin");
+    // Khóa offer pending trước waiting_list_entries để đồng bộ thứ tự khóa với acceptOffer/declineOffer, tránh deadlock.
+    await offerRepository.findPendingByWaitingEntryIdForUpdate(client, id);
     const entry = await waitingListRepository.findByIdForUpdate(client, id);
     if (!entry) {
       throw httpError(404, "Không tìm thấy yêu cầu chờ");

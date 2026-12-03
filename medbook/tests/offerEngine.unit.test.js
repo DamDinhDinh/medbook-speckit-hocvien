@@ -201,13 +201,41 @@ test("UT-O6 T06/WL-BR-09: không có ứng viên và đã có offer từng thử
   assert.deepEqual(state.txQueries, ["begin", "commit"]);
 });
 
-test("UT-O7 T06: bỏ qua và rollback khi entry không còn trạng thái waiting lúc cập nhật có điều kiện", async () => {
+test("UT-O7 T06: retry chọn ứng viên kế tiếp nếu ứng viên đầu bị tranh chấp; quá giới hạn mới rollback", async () => {
   state.updatedEntry = null;
   const res = await offerEngine.onSlotBecameAvailable(10);
 
   assert.deepEqual(res, { status: "skipped", reason: "candidate_unavailable" });
+  assert.equal(state.findBestCalls.length, 5);
   assert.equal(state.offerCreateCalls.length, 0);
   assert.deepEqual(state.txQueries, ["begin", "rollback"]);
+});
+
+test("UT-O7b T06: ứng viên đầu vừa mất trạng thái waiting -> tự động chuyển sang ứng viên thứ 2 thành công", async () => {
+  let attempt = 0;
+  const originalUpdate = require(wlRepoPath).updateStatusConditional;
+  const originalFind = require(wlRepoPath).findBestCandidateForSlot;
+  require(wlRepoPath).findBestCandidateForSlot = async (slotId, leadMinutes, opts) => {
+    attempt += 1;
+    state.findBestCalls.push({ slotId, leadMinutes, opts });
+    return attempt === 1
+      ? { id: 5, patientId: 100, preferredType: "in_person" }
+      : { id: 6, patientId: 101, preferredType: "online" };
+  };
+  require(wlRepoPath).updateStatusConditional = async (_client, id) =>
+    id === 5 ? null : { id: 6, status: "offered" };
+
+  try {
+    const res = await offerEngine.onSlotBecameAvailable(10);
+    assert.equal(res.status, "offered");
+    assert.equal(state.findBestCalls.length, 2);
+    assert.equal(state.offerCreateCalls[0].waitingEntryId, 6);
+    assert.equal(state.offerCreateCalls[0].patientId, 101);
+    assert.deepEqual(state.txQueries, ["begin", "commit"]);
+  } finally {
+    require(wlRepoPath).findBestCandidateForSlot = originalFind;
+    require(wlRepoPath).updateStatusConditional = originalUpdate;
+  }
 });
 
 test("UT-O8 T06/WL-BR-05/AC-03.1/AC-03.5: phát hành offer pending, chuyển entry -> offered và gửi offer_created theo Asia/Ho_Chi_Minh", async () => {

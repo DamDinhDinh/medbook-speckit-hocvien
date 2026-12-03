@@ -47,6 +47,8 @@ function buildStaffNoCandidateNotification(slotContext, hasTried) {
   };
 }
 
+const MAX_CANDIDATE_ATTEMPTS = 5;
+
 async function onSlotBecameAvailable(slotId) {
   const normalizedSlotId = toInt(slotId);
   if (!normalizedSlotId || normalizedSlotId <= 0) {
@@ -86,11 +88,29 @@ async function onSlotBecameAvailable(slotId) {
       return { status: "skipped", reason: "insufficient_lead_time" };
     }
 
-    const candidate = await waitingListRepository.findBestCandidateForSlot(
-      normalizedSlotId,
-      config.OFFER_MIN_LEAD_MINUTES,
-      { client, timezone: config.APP_TIMEZONE },
-    );
+    let candidate = null;
+    let updatedEntry = null;
+    for (let attempt = 0; attempt < MAX_CANDIDATE_ATTEMPTS; attempt += 1) {
+      candidate = await waitingListRepository.findBestCandidateForSlot(
+        normalizedSlotId,
+        config.OFFER_MIN_LEAD_MINUTES,
+        { client, timezone: config.APP_TIMEZONE },
+      );
+
+      if (!candidate) {
+        break;
+      }
+
+      updatedEntry = await waitingListRepository.updateStatusConditional(
+        client,
+        candidate.id,
+        "waiting",
+        "offered",
+      );
+      if (updatedEntry) {
+        break;
+      }
+    }
 
     if (!candidate) {
       const hasTried = await offerRepository.hasTriedOffersForSlot(client, normalizedSlotId);
@@ -104,12 +124,6 @@ async function onSlotBecameAvailable(slotId) {
       return { status: "no_candidate", eventType: staffNotif.eventType };
     }
 
-    const updatedEntry = await waitingListRepository.updateStatusConditional(
-      client,
-      candidate.id,
-      "waiting",
-      "offered",
-    );
     if (!updatedEntry) {
       await client.query("rollback");
       return { status: "skipped", reason: "candidate_unavailable" };

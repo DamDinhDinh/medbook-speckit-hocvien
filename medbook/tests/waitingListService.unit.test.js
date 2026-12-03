@@ -28,6 +28,7 @@ const state = {
   listForStaffCalls: [],
   updatePriorityCalls: [],
   revokeCalls: [],
+  offerLockCalls: [],
   notifCreateCalls: [],
 };
 
@@ -64,7 +65,10 @@ stubModule(wlRepoPath, {
     return [];
   },
   findById: async () => state.entryById,
-  findByIdForUpdate: async () => state.entryForUpdate,
+  findByIdForUpdate: async () => {
+    state.offerLockCalls.push("entry_for_update");
+    return state.entryForUpdate;
+  },
   updatePriority: async (id, payload) => {
     state.updatePriorityCalls.push({ id, payload });
     return state.updatedPriority;
@@ -73,6 +77,10 @@ stubModule(wlRepoPath, {
 });
 
 stubModule(offerRepoPath, {
+  findPendingByWaitingEntryIdForUpdate: async (_client, waitingEntryId) => {
+    state.offerLockCalls.push(`offer_for_update:${waitingEntryId}`);
+    return null;
+  },
   revokePendingByWaitingEntryId: async (_client, waitingEntryId) => {
     state.revokeCalls.push(waitingEntryId);
     return state.revokedOffer;
@@ -117,6 +125,7 @@ test.beforeEach(() => {
   state.listForStaffCalls.length = 0;
   state.updatePriorityCalls.length = 0;
   state.revokeCalls.length = 0;
+  state.offerLockCalls.length = 0;
   state.notifCreateCalls.length = 0;
 });
 
@@ -345,6 +354,7 @@ test("UT-W9 T04/AC-01.4: cancelEntry với entry đang offered thu hồi offer v
   });
 
   assert.equal(res.status, "cancelled");
+  assert.deepEqual(state.offerLockCalls, ["offer_for_update:7", "entry_for_update"]);
   assert.deepEqual(state.revokeCalls, [7]);
   assert.equal(state.notifCreateCalls.length, 1);
   assert.equal(state.notifCreateCalls[0].eventType, "offer_revoked");

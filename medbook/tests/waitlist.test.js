@@ -340,6 +340,12 @@ test("IT-20 T04: patient đăng ký, xem, hủy và bị chặn 403/400/404/409"
     assert.equal(created.json.data.status, "waiting");
     assert.equal(created.json.data.priority, "normal");
 
+    // GET /api/my-waiting-list trả về entry của chính patient
+    const myList = await api(baseUrl, "/api/my-waiting-list", { userId: 1 });
+    assert.equal(myList.status, 200);
+    assert.equal(myList.json.data.length, 1);
+    assert.equal(myList.json.data[0].id, created.json.data.id);
+
     // 409 trùng mục tiêu đang hoạt động
     const dup = await api(baseUrl, "/api/waiting-list", {
       method: "POST",
@@ -388,6 +394,16 @@ test("IT-21 T04 + T06 + T03: staff ưu tiên, offerEngine phát hành offer & th
     assert.equal(updated.status, 200);
     assert.equal(updated.json.data.priority, "urgent");
 
+    // GET /api/waiting-list (staff) lọc theo specializationId/priority/status
+    const staffList = await api(
+      baseUrl,
+      "/api/waiting-list?specializationId=1&priority=urgent&status=waiting",
+      { userId: STAFF },
+    );
+    assert.equal(staffList.status, 200);
+    assert.equal(staffList.json.data.length, 1);
+    assert.equal(staffList.json.data[0].id, created.json.data.id);
+
     // T06: phát hành offer
     const dispatch = await offerEngine.onSlotBecameAvailable(slotId);
     assert.equal(dispatch.status, "offered");
@@ -419,6 +435,13 @@ test("IT-21 T04 + T06 + T03: staff ưu tiên, offerEngine phát hành offer & th
       [dispatch.offer.id],
     );
     assert.equal(offerRows[0].status, "revoked");
+
+    const { rows: revokedNotifs } = await pool.query(
+      "select event_type, related_entity_id from notifications where user_id = $1 and event_type = 'offer_revoked'",
+      [1],
+    );
+    assert.equal(revokedNotifs.length, 1);
+    assert.equal(revokedNotifs[0].related_entity_id, dispatch.offer.id);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

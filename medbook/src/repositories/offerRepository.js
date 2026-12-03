@@ -63,6 +63,22 @@ async function hasTriedOffersForSlot(client, slotId) {
   return Boolean(result.rows[0]?.hasTried);
 }
 
+async function findPendingByWaitingEntryIdForUpdate(client, waitingEntryId) {
+  const result = await client.query(
+    `select
+       id,
+       slot_id as "slotId",
+       waiting_entry_id as "waitingEntryId",
+       patient_id as "patientId",
+       status
+     from appointment_offers
+     where waiting_entry_id = $1 and status = 'pending'
+     for update`,
+    [waitingEntryId],
+  );
+  return result.rows[0] || null;
+}
+
 async function revokePendingByWaitingEntryId(client, waitingEntryId) {
   const result = await client.query(
     `update appointment_offers
@@ -83,6 +99,7 @@ async function revokePendingByWaitingEntryId(client, waitingEntryId) {
 module.exports = {
   create,
   findPendingBySlotForUpdate,
+  findPendingByWaitingEntryIdForUpdate,
   findSlotDispatchContext,
   hasTriedOffersForSlot,
   revokePendingByWaitingEntryId,
