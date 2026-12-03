@@ -2,9 +2,10 @@
 // Cần DB bài tập; `npm test` chạy tuần tự (--test-concurrency=1) vì file này và api.test.js cùng TRUNCATE.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { migrateAndSeed, pool } = require("../server");
+const { app, migrateAndSeed, pool } = require("../server");
 const { migrate } = require("../src/db/migrate");
 const { findBestCandidateForSlot } = require("../src/repositories/waitingListRepository");
+const offerEngine = require("../src/services/offerEngine");
 
 const TZ = "Asia/Ho_Chi_Minh";
 const LEAD = 30;
@@ -279,4 +280,164 @@ test("IT-18 T06: chạy được trong transaction qua `client`, thấy dữ li�
 test("IT-19 slot không tồn tại -> null", async () => {
   await addEntry({ patientId: 1 });
   assert.equal(await pick(999999), null);
+});
+
+// ---- T03 + T04 + T06: HTTP & OfferEngine tích hợp trên PostgreSQL thật ----
+
+async function startTestServer() {
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  const { port } = server.address();
+  return { server, baseUrl: `http://127.0.0.1:${port}` };
+}
+
+async function api(baseUrl, path, { method = "GET", userId, body } = {}) {
+  const headers = {};
+  if (userId) headers["X-Demo-User-Id"] = String(userId);
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  return { status: response.status, json: await response.json() };
+}
+
+test("IT-20 T04: patient đăng ký, xem, hủy và bị chặn 403/400/404/409", async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    // 403 khi patient tự gán priority
+    const forbiddenPriority = await api(baseUrl, "/api/waiting-list", {
+      method: "POST",
+      userId: 1,
+      body: { specializationId: 1, priority: "urgent" },
+    });
+    assert.equal(forbiddenPriority.status, 403);
+
+    // 400 ngày giả 2026-02-31 & sai khoảng ngày
+    const badDate = await api(baseUrl, "/api/waiting-list", {
+      method: "POST",
+      userId: 1,
+      body: { specializationId: 1, desiredDateFrom: "2026-02-31" },
+    });
+    assert.equal(badDate.status, 400);
+
+    // 400 doctorId không thuộc specializationId
+    const wrongDoc = await api(baseUrl, "/api/waiting-list", {
+      method: "POST",
+      userId: 1,
+      body: { specializationId: 1, doctorId: 2 },
+    });
+    assert.equal(wrongDoc.status, 400);
+
+    // 201 tạo thành công
+    const created = await api(baseUrl, "/api/waiting-list", {
+      method: "POST",
+      userId: 1,
+      body: { specializationId: 1, doctorId: 1, preferredType: "online" },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.data.status, "waiting");
+    assert.equal(created.json.data.priority, "normal");
+
+    // 409 trùng mục tiêu đang hoạt động
+    const dup = await api(baseUrl, "/api/waiting-list", {
+      method: "POST",
+      userId: 1,
+      body: { specializationId: 1, doctorId: 1 },
+    });
+    assert.equal(dup.status, 409);
+
+    // 403 bệnh nhân khác (user 3 = patient 2) hủy của patient 1
+    const otherCancel = await api(baseUrl, `/api/waiting-list/${created.json.data.id}/cancel`, {
+      method: "POST",
+      userId: 3,
+    });
+    assert.equal(otherCancel.status, 403);
+
+    // 200 chính chủ hủy thành công
+    const cancelled = await api(baseUrl, `/api/waiting-list/${created.json.data.id}/cancel`, {
+      method: "POST",
+      userId: 1,
+    });
+    assert.equal(cancelled.status, 200);
+    assert.equal(cancelled.json.data.status, "cancelled");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("IT-21 T04 + T06 + T03: staff ưu tiên, offerEngine phát hành offer & thông báo, hủy entry thu hồi offer", async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const slotId = await addSlot({ doctorId: 1, day: 3 });
+
+    // Staff tạo hộ & gán priority urgent cho patient 1 (user 1)
+    const created = await api(baseUrl, "/api/waiting-list", {
+      method: "POST",
+      userId: STAFF,
+      body: { patientId: 1, specializationId: 1, priority: "high", priorityReason: "Cần khám sớm" },
+    });
+    assert.equal(created.status, 201);
+
+    const updated = await api(baseUrl, `/api/waiting-list/${created.json.data.id}/priority`, {
+      method: "PATCH",
+      userId: STAFF,
+      body: { priority: "urgent", priorityReason: "Triệu chứng nặng" },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.json.data.priority, "urgent");
+
+    // T06: phát hành offer
+    const dispatch = await offerEngine.onSlotBecameAvailable(slotId);
+    assert.equal(dispatch.status, "offered");
+    assert.equal(dispatch.offer.patientId, 1);
+
+    // T03: patient 1 nhận được thông báo offer_created & đánh dấu đã đọc
+    const notifs = await api(baseUrl, "/api/notifications?unreadOnly=true", { userId: 1 });
+    assert.equal(notifs.status, 200);
+    assert.equal(notifs.json.data.length, 1);
+    assert.equal(notifs.json.data[0].eventType, "offer_created");
+
+    const readRes = await api(baseUrl, `/api/notifications/${notifs.json.data[0].id}/read`, {
+      method: "POST",
+      userId: 1,
+    });
+    assert.equal(readRes.status, 200);
+    assert.equal(readRes.json.data.isRead, true);
+
+    // Hủy entry đang offered -> offer chuyển revoked + thông báo offer_revoked
+    const cancelRes = await api(baseUrl, `/api/waiting-list/${created.json.data.id}/cancel`, {
+      method: "POST",
+      userId: 1,
+    });
+    assert.equal(cancelRes.status, 200);
+    assert.equal(cancelRes.json.data.status, "cancelled");
+
+    const { rows: offerRows } = await pool.query(
+      "select status from appointment_offers where id = $1",
+      [dispatch.offer.id],
+    );
+    assert.equal(offerRows[0].status, "revoked");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("IT-22 T06/AC-03.2-03.4: slot sát giờ bỏ qua, slot hết ứng viên gửi thông báo cho staff", async () => {
+  const slotTooSoon = await addSlotIn(15);
+  const resSoon = await offerEngine.onSlotBecameAvailable(slotTooSoon);
+  assert.equal(resSoon.status, "skipped");
+  assert.equal(resSoon.reason, "insufficient_lead_time");
+
+  const slotOpen = await addSlot({ doctorId: 1, day: 4 });
+  const resEmpty = await offerEngine.onSlotBecameAvailable(slotOpen);
+  assert.equal(resEmpty.status, "no_candidate");
+  assert.equal(resEmpty.eventType, "waitlist_empty");
+
+  const { rows } = await pool.query(
+    "select event_type from notifications where user_id = $1 order by id desc limit 1",
+    [STAFF],
+  );
+  assert.equal(rows[0].event_type, "waitlist_empty");
 });
