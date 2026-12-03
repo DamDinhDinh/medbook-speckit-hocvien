@@ -186,6 +186,11 @@ Dựa trên kiến trúc (Node.js + Express + PostgreSQL 16 + Vanilla JS SPA) v�
 3. **Validate `priorityReason` trên Backend (`waitingListService.js`):** **Bắt buộc ở cả BE và UI** — Backend phải validate giống nghiệp vụ UI (`staff.js`), bắt buộc `priorityReason` khi gán/đổi lên `high`/`urgent`. *(Lưu ý: `waitingListService.js` hiện tại chưa bắt buộc khi gọi API trực tiếp — cần Dev bổ sung trước hoặc QA ghi nhận defect khi test API).*
 4. **Cấu hình thời gian cho E2E Testing:** **Được phép** dựng môi trường test E2E với `OFFER_TTL_MINUTES` (ví dụ `1` phút) và `OFFER_SWEEP_INTERVAL_MS` (ví dụ `5000ms`) rút ngắn để kiểm thử luồng timeout thực tế trên UI thay vì chờ 15 phút.
 5. **Kiểm thử phục hồi sau restart (`Issue 4`):** Chỉ kiểm tra ở mức **smoke test** đối với kịch bản `docker compose restart app` đúng lúc offer sắp/đang hết hạn.
+6. **Trình duyệt & kích thước màn hình mục tiêu (E2E):** **Đã chốt** — Google Chrome thật trên 2 độ phân giải: Desktop (`1440x900`) và Mobile (`390x844`), kiểm thử cả 2 giao diện **Light** và **Dark**.
+7. **Quy chuẩn Evidence E2E (Quyết định từ Human):**
+   - Thực thi lại E2E testing kèm **chụp ảnh màn hình theo thứ tự từng bước** (`01-...`, `02-...`).
+   - Tổ chức thư mục `evidence/` phân cấp theo `<role>/<viewport>/<test-case>/`: tách riêng `patient/` và `staff/`, trong mỗi role tách `desktop/` (`1440x900`) và `mobile/` (`390x844`), và trong mỗi viewport tách thư mục theo từng test case (`QA-E2E-xx`).
+   - Bắt buộc có E2E và evidence cho **cả 2 vai trò `patient` và `staff`** trên cả Desktop và Mobile.
 
-### 8.2. Điểm còn mở (Cần xác nhận)
-- **Trình duyệt mục tiêu & độ phân giải màn hình (Desktop/Mobile):** Chưa chốt danh sách trình duyệt/kích thước màn hình bắt buộc pass khi nghiệm thu UI E2E — **Cần xác nhận**.
+### 8.2. Điểm còn mở (Đã giải quyết)
+- ~~**Trình duyệt mục tiêu & độ phân giải màn hình (Desktop/Mobile):**~~ Đã chốt ở mục `8.1.6` (Google Chrome, `1440x900` Desktop & `390x844` Mobile).
