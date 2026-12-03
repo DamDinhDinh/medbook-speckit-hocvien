@@ -5,7 +5,7 @@
 - **Mục tiêu**:
   - `T13`: Giao diện bệnh nhân (thẻ đề xuất khung giờ đếm ngược `pending` + Chấp nhận/Từ chối, form đăng ký danh sách chờ, danh sách yêu cầu chờ + nút Hủy, hộp thông báo + đánh dấu đã đọc).
   - `T14`: Giao diện nhân viên (bộ lọc danh sách chờ, form tạo yêu cầu chờ hộ bệnh nhân kèm lý do ưu tiên, đổi mức ưu tiên/hủy yêu cầu, bảng theo dõi đề xuất điều phối, hộp thông báo + đánh dấu đã đọc).
-  - `T15`: Bổ sung test đồng thời `Promise.all` (`IT-30`, `IT-31`, `IT-32`), chạy lại toàn bộ `npm run lint` và `npm test`, lập bảng truy vết AC → test tại `medbook/bai-nop/day3/03-testing-package.md`.
+  - `T15`: Bổ sung test đồng thời `Promise.all` (`IT-30`, `IT-31`, `IT-32`), chạy lại toàn bộ `npm run lint` và `npm test`, lập bảng truy vết AC → test tại `medbook/bai-nop/day3/activity1-development/03-testing-package.md`.
 
 ## Các file hoặc thành phần đã thay đổi
 - `medbook/public/js/state.js`: Bổ sung nhãn tiếng Việt trong `labels` cho trạng thái waitlist (`waiting`, `offered`, `fulfilled`), mức ưu tiên (`normal`, `high`, `urgent`) và trạng thái đề xuất (`pending`, `accepted`, `declined`, `expired`, `revoked`).
@@ -15,7 +15,7 @@
 - `medbook/public/js/main.js`: Cập nhật `NAV.patient` và `NAV.staff`, bổ sung nạp dữ liệu waitlist/offers/notifications trong `loadAll()`, thiết lập polling chu kỳ `15000ms` (`startPolling` / `stopPolling`) và dừng timer khi đăng xuất.
 - `medbook/public/styles.css`: Bổ sung tối thiểu CSS dùng biến màu sẵn có cho `.offer-card`, `.waitlist-item`, `.notif-item`, `.badge-count`, `.chip--urgent`, `.chip--high`, `.chip--normal`.
 - `medbook/tests/waitlist.test.js`: Bổ sung `IT-30`, `IT-31`, `IT-32` kiểm thử tranh chấp đồng thời bằng `Promise.all`.
-- `medbook/bai-nop/day3/03-testing-package.md`: Tạo báo cáo kết quả kiểm thử và bảng truy vết AC → test.
+- `medbook/bai-nop/day3/activity1-development/03-testing-package.md`: Tạo báo cáo kết quả kiểm thử và bảng truy vết AC → test.
 
 ## Business Rules đã hiện thực
 - **WL-BR-01**: Form đăng ký danh sách chờ cho bệnh nhân (chuyên khoa bắt buộc, bác sĩ tùy chọn, hình thức khám, khoảng ngày) và form tạo hộ cho nhân viên.

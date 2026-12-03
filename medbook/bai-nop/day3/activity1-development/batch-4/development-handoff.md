@@ -4,12 +4,12 @@
 **Ngày**: 2026-12-03  
 **Vai trò đánh giá**: Technical Lead  
 **Nguồn đánh giá**:
-- Task Plan: [03-next-batches-plan.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/03-next-batches-plan.md) (§3 Lượt 3)
+- Task Plan: [03-next-batches-plan.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/03-next-batches-plan.md) (§3 Lượt 3)
 - Development Context: [development-context.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-4/development-context.md)
 - Coding Log: [coding-log.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-4/coding-log.md)
 - Unit Test Report: [unit-test-report.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-4/unit-test-report.md)
 - Code Review Report: [review-report.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-4/review-report.md)
-- Testing Package: [03-testing-package.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/03-testing-package.md)
+- Testing Package: [03-testing-package.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/03-testing-package.md)
 
 ---
 
@@ -17,7 +17,7 @@
 
 | # | Tiêu chí | Đánh giá | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | **Coding task được thực hiện đúng phạm vi** | **Đạt** | Hoàn thành đủ 3 task Lượt 3 (`T13`, `T14`, `T15`) theo [03-next-batches-plan.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/03-next-batches-plan.md#L84-L101) và [coding-log.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-4/coding-log.md#L3-L18): cập nhật UI bệnh nhân (`patient.js`), UI nhân viên (`staff.js`), điều phối & polling (`main.js`, `state.js`, `ui.js`, `index.html`, `styles.css`), bổ sung test đồng thời (`IT-30`–`IT-32` trong `waitlist.test.js`) và lập bảng truy vết `03-testing-package.md`. Không sửa `tests/api.test.js` và giữ nguyên 16 endpoint cũ. |
+| 1 | **Coding task được thực hiện đúng phạm vi** | **Đạt** | Hoàn thành đủ 3 task Lượt 3 (`T13`, `T14`, `T15`) theo [03-next-batches-plan.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/03-next-batches-plan.md#L84-L101) và [coding-log.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-4/coding-log.md#L3-L18): cập nhật UI bệnh nhân (`patient.js`), UI nhân viên (`staff.js`), điều phối & polling (`main.js`, `state.js`, `ui.js`, `index.html`, `styles.css`), bổ sung test đồng thời (`IT-30`–`IT-32` trong `waitlist.test.js`) và lập bảng truy vết `03-testing-package.md`. Không sửa `tests/api.test.js` và giữ nguyên 16 endpoint cũ. |
 | 2 | **Business Rules và Acceptance Criteria liên quan đã được hiện thực** | **Đạt** | Hiện thực đầy đủ `WL-BR-01`, `WL-BR-02`, `WL-BR-05`, `WL-BR-07`, `WL-BR-11`, `WL-BR-12`, `WL-BR-13`, `WL-BR-14` và các AC thuộc `US-01` (`AC-01.1`–`AC-01.4`), `US-02` (`AC-02.1`–`AC-02.5`), `US-03` (`AC-03.1`–`AC-03.5`), `US-04`, `US-05`, `FR-013`, `FR-014` đúng theo 5 quyết định đã chốt tại [development-context.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-4/development-context.md#L166-L176). |
 | 3 | **Unit Tests đã được thực thi và đạt yêu cầu** | **Đạt** | Xác minh trực tiếp sau commit cuối (`9065e53`): `node --test tests/*.unit.test.js` đạt **114/114 pass** (`0 fail`, `0 skipped`, gồm `20` unit test frontend trong `frontendWaitlist.unit.test.js` và `94` unit test backend); `npm run lint` đạt **0 errors, 0 warnings**; `npm test` trên PostgreSQL thật (`127.0.0.1:55432`) đạt **160/160 pass** (gồm `14/14` `tests/api.test.js` và `32/32` `tests/waitlist.test.js`). |
 | 4 | **Code Review đã hoàn thành** | **Đạt** | Đã hoàn tất review trong [review-report.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-4/review-report.md): phát hiện 7 issues (0 Critical, 3 Major: `RV-01`–`RV-03`, 4 Minor: `RV-04`–`RV-07`). Toàn bộ 7/7 issues đã được xử lý ở commit `9065e53` theo quyết định Human (`"ok fix hết"`) và chạy lại toàn bộ test + lint sau sửa. |
@@ -38,7 +38,7 @@ Hoàn thiện giao diện người dùng, kiểm thử đồng thời và truy v
   - Bổ sung bảng **Theo dõi đề xuất điều phối** (`#staffOffersPanel`) và **Hộp thông báo** (`#staffNotificationsPanel`) kèm đánh dấu đã đọc.
 - **T15 (Test đồng thời & Truy vết AC)**:
   - Bổ sung `IT-30` (`acceptOffer` vs `bookAppointment`), `IT-31` (`sweepExpiredOffers` vs `acceptOffer`/`declineOffer`), `IT-32` (2 lần `onSlotBecameAvailable` cùng lúc) dùng `Promise.all` trong `medbook/tests/waitlist.test.js`.
-  - Chạy lại toàn bộ suite `160/160` pass (gồm `14/14` `tests/api.test.js`), lập bảng truy vết AC → test tại `medbook/bai-nop/day3/03-testing-package.md`.
+  - Chạy lại toàn bộ suite `160/160` pass (gồm `14/14` `tests/api.test.js`), lập bảng truy vết AC → test tại `medbook/bai-nop/day3/activity1-development/03-testing-package.md`.
 
 ---
 
@@ -55,7 +55,7 @@ Hoàn thiện giao diện người dùng, kiểm thử đồng thời và truy v
 - **Kiểm thử & Tài liệu**:
   - [frontendWaitlist.unit.test.js](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/tests/frontendWaitlist.unit.test.js): Mới — `20` unit tests (`UT-LB1`, `UT-P1`–`UT-P10`, `UT-ST1`–`UT-ST8`, `UT-M1`).
   - [waitlist.test.js](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/tests/waitlist.test.js): Bổ sung `IT-30`, `IT-31`, `IT-32` và siết assertion `IT-31`.
-  - [03-testing-package.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/03-testing-package.md): Báo cáo kiểm thử và bảng truy vết AC → test.
+  - [03-testing-package.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/03-testing-package.md): Báo cáo kiểm thử và bảng truy vết AC → test.
 
 ---
 
@@ -103,7 +103,7 @@ Xác minh trực tiếp trên workspace hiện tại (sau commit cuối `9065e53
 1. **Chưa kiểm thử E2E trên trình duyệt thật**: Toàn bộ unit test frontend dùng `MockElement` trong Node.js (0 dependency), chưa kiểm chứng trực quan bố cục CSS, responsive, Light/Dark theme (`styles.css`, `index.html`) và tương tác DOM thật trên trình duyệt. Cần QA thực hiện khi nghiệm thu E2E.
 2. **Sai lệch số liệu cũ giữa các báo cáo trước khi fix review**:
    - [unit-test-report.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-4/unit-test-report.md) được lập tại commit `831c1c3` (ghi `17/17` frontend, `111/111` unit tests và ghi `main.js` chưa có unit test) trước khi `RV-03` được sửa ở commit `9065e53`.
-   - [03-testing-package.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/03-testing-package.md) được lập tại commit `59726e8` (ghi `140/140` tổng suite trước khi thêm 20 frontend unit tests).
+   - [03-testing-package.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/03-testing-package.md) được lập tại commit `59726e8` (ghi `140/140` tổng suite trước khi thêm 20 frontend unit tests).
    - Số liệu thực tế mới nhất đã xác minh ở hiện tại là **114/114** unit tests và **160/160** toàn bộ suite (khớp [review-report.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-4/review-report.md#L58-L65)).
 3. **Cảnh báo `MODULE_TYPELESS_PACKAGE_JSON` khi chạy unit test frontend**: Do `medbook/package.json` không đặt `"type": "module"`, Node v22 in cảnh báo khi `import()` các file ES Module ở `public/js/`; không ảnh hưởng chức năng hoặc kết quả assert.
 

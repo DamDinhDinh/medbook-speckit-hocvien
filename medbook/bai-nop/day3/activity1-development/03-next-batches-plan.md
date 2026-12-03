@@ -1,7 +1,7 @@
 # Lộ trình gom nhóm Coding Tasks tiếp theo — `001-waiting-list`
 
 **Feature**: `001-waiting-list` | **Ngày**: 2026-12-03  
-**Tham chiếu**: [02-task-breakdown.md](./02-task-breakdown.md), [plan.md](../../specs/001-waiting-list/plan.md)
+**Tham chiếu**: [02-task-breakdown.md](./02-task-breakdown.md), [plan.md](../../../specs/001-waiting-list/plan.md)
 
 ---
 
@@ -104,4 +104,4 @@ flowchart LR
 
 ## 4. Lưu ý trước khi bắt đầu Lượt 1
 
-- Đối chiếu lại 3 câu hỏi mở được ghi chú tại [02-task-breakdown.md](./02-task-breakdown.md#L226-L229) (`G-05` người nhận thông báo `staff`, giới hạn số yêu cầu chờ/bệnh nhân, ngưỡng từ chối/hết hạn liên tiếp) với [spec.md](../../specs/001-waiting-list/spec.md) để đảm bảo các rule đã chốt được áp dụng đúng vào `T03`, `T04`, `T06`.
+- Đối chiếu lại 3 câu hỏi mở được ghi chú tại [02-task-breakdown.md](./02-task-breakdown.md#L226-L229) (`G-05` người nhận thông báo `staff`, giới hạn số yêu cầu chờ/bệnh nhân, ngưỡng từ chối/hết hạn liên tiếp) với [spec.md](../../../specs/001-waiting-list/spec.md) để đảm bảo các rule đã chốt được áp dụng đúng vào `T03`, `T04`, `T06`.

@@ -83,7 +83,7 @@ Kết quả thực thi thực tế sau lần chỉnh sửa cuối:
 2. **Tương tác trình duyệt thật, CSS (`styles.css`) và Light/Dark theme (`index.html`)**:
    - Mock DOM không kiểm chứng được bố cục CSS, responsive, contrast light/dark theme hay cuộn trang `scrollIntoView`. Cần kiểm thử thủ công trên trình duyệt như đã ghi trong `coding-log.md`.
 3. **Test đồng thời `T15` (`IT-30`, `IT-31`, `IT-32` trong `tests/waitlist.test.js`)**:
-   - Đây là integration tests chạy `Promise.all` trên HTTP server + PostgreSQL thật (không thuộc unit test cô lập); đã được báo cáo kết quả riêng tại [03-testing-package.md](../../03-testing-package.md).
+   - Đây là integration tests chạy `Promise.all` trên HTTP server + PostgreSQL thật (không thuộc unit test cô lập); đã được báo cáo kết quả riêng tại [03-testing-package.md](../03-testing-package.md).
 
 ---
 

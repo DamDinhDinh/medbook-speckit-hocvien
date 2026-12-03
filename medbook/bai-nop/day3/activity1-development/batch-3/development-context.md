@@ -17,7 +17,7 @@
 | **Task objective** | Tạm giữ slot có offer `pending` khỏi đặt công khai (`T07`); bọc transaction `FOR UPDATE` cho `slotService.updateSlot` và gắn hook kích hoạt Offer Engine sau commit khi hủy lịch hoặc đổi trạng thái slot (`T08`); triển khai `acceptOffer` với khóa đồng thời & kiểm tra xung đột (`T09`), `declineOffer` & chuyển tiếp ứng viên khi hủy entry `offered` (`T10`), sweeper dọn offer hết hạn (`T11`), và API xem danh sách đề xuất `my-offers`/`offers` (`T12`). |
 | **Related User Story** | `US-02` (`AC-02.1` → `AC-02.5`), `US-03` (`AC-03.1`, `AC-03.3` → `AC-03.5`), `US-05` |
 | **Phụ thuộc đầu vào** | Đã hoàn thành ở các lượt trước: `T01 + T05` (schema 3 bảng mới & `findBestCandidateForSlot`) và `T02 + T03 + T04 + T06` (config/timezone, notifications, waiting list CRUD, `offerEngine.onSlotBecameAvailable`). |
-| **Nguồn kế hoạch** | `medbook/bai-nop/day3/02-task-breakdown.md` §1 (`T07`–`T12`), `medbook/bai-nop/day3/03-next-batches-plan.md` §3 (Lượt 2) |
+| **Nguồn kế hoạch** | `medbook/bai-nop/day3/activity1-development/02-task-breakdown.md` §1 (`T07`–`T12`), `medbook/bai-nop/day3/activity1-development/03-next-batches-plan.md` §3 (Lượt 2) |
 
 ---
 

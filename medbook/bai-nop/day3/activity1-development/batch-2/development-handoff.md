@@ -5,7 +5,7 @@
 **Vai trò đánh giá**: Technical Lead  
 **Phạm vi**: Lượt 1 (`T02 + T03 + T04 + T06`) — Nền nghiệp vụ & Phát hành Offer  
 **Tài liệu tham chiếu**:
-- Task Plan: [02-task-breakdown.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/02-task-breakdown.md), [03-next-batches-plan.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/03-next-batches-plan.md)
+- Task Plan: [02-task-breakdown.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/02-task-breakdown.md), [03-next-batches-plan.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/03-next-batches-plan.md)
 - Development Context: [development-context.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-2/development-context.md)
 - Coding Log: [coding-log.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-2/coding-log.md)
 - Unit Test Report: [unit-test-report.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-2/unit-test-report.md)

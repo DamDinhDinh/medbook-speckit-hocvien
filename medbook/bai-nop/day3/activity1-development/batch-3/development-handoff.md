@@ -4,7 +4,7 @@
 **Ngày**: 2026-12-03  
 **Vai trò đánh giá**: Technical Lead  
 **Nguồn đánh giá**:
-- Task Plan: [03-next-batches-plan.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/03-next-batches-plan.md) (§3 Lượt 2)
+- Task Plan: [03-next-batches-plan.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/03-next-batches-plan.md) (§3 Lượt 2)
 - Development Context: [development-context.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-3/development-context.md)
 - Coding Log: [coding-log.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-3/coding-log.md)
 - Unit Test Report: [unit-test-report.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-3/unit-test-report.md)
@@ -16,7 +16,7 @@
 
 | # | Tiêu chí | Đánh giá | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | **Coding task được thực hiện đúng phạm vi** | **Đạt** | Hoàn thành đủ 6 task Lượt 2 (`T07`–`T12`) theo [03-next-batches-plan.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/03-next-batches-plan.md#L62-L81) và [coding-log.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-3/coding-log.md#L9-L45) (11 file chỉnh sửa, 2 file mới `offerService.js` và `offers.routes.js`). Không sửa `medbook/public/` (thuộc Lượt 3) và không sửa schema DB. |
+| 1 | **Coding task được thực hiện đúng phạm vi** | **Đạt** | Hoàn thành đủ 6 task Lượt 2 (`T07`–`T12`) theo [03-next-batches-plan.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/03-next-batches-plan.md#L62-L81) và [coding-log.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-3/coding-log.md#L9-L45) (11 file chỉnh sửa, 2 file mới `offerService.js` và `offers.routes.js`). Không sửa `medbook/public/` (thuộc Lượt 3) và không sửa schema DB. |
 | 2 | **Business Rules và Acceptance Criteria liên quan đã được hiện thực** | **Đạt** | Đã hiện thực đầy đủ `WL-BR-03`, `WL-BR-06`, `WL-BR-07`, `WL-BR-08`, `WL-BR-10`, `WL-BR-11`, `WL-BR-12`, `WL-BR-13`, `WL-BR-14` và các AC thuộc `US-02` (`AC-02.1`→`AC-02.5`), `US-03` (`AC-03.1`, `AC-03.3`→`AC-03.5`), `US-05`, `FR-012`, `FR-013`, `FR-014` đúng theo 7 quyết định đã xác nhận trong [development-context.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-3/development-context.md#L195-L205). |
 | 3 | **Unit Tests đã được thực thi và đạt yêu cầu** | **Đạt** | Đã chạy thực tế trên repo sau lần sửa cuối: `node --test tests/*.unit.test.js` đạt **94/94 pass** (gồm 34 unit test mới của Lượt 2, 0 fail, 0 skipped); `npm run lint` đạt **0 errors, 0 warnings**; `npm test` trên PostgreSQL đạt **136/137 pass** (gồm `14/14` `tests/api.test.js` và `7/7` integration test Lượt 2 `IT-23`–`IT-29`; 1 fail duy nhất tại `IT-12` của Lượt 1, ngoài phạm vi Lượt 2). |
 | 4 | **Code Review đã hoàn thành** | **Đạt** | Đã hoàn tất review trong [review-report.md](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/bai-nop/day3/activity1-development/batch-3/review-report.md): phát hiện 5 issues (2 Major, 3 Minor); đã sửa triệt để 4 issues được Human chấp nhận (`Issue 1`, `Issue 2`, `Issue 3`, `Issue 5`) và chạy lại toàn bộ kiểm thử + lint sau sửa. |

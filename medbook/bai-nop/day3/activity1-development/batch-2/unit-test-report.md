@@ -1,7 +1,7 @@
 # Unit Test Report — Batch 2: T02 + T03 + T04 + T06 (Nền nghiệp vụ & Phát hành Offer)
 
 **Feature**: `001-waiting-list` | **Ngày**: 2026-12-03  
-**Nguồn**: [development-context.md](./development-context.md), [coding-log.md](./coding-log.md), [02-task-breakdown.md](../../02-task-breakdown.md)
+**Nguồn**: [development-context.md](./development-context.md), [coding-log.md](./coding-log.md), [02-task-breakdown.md](../02-task-breakdown.md)
 
 ## 1. Source test
 
