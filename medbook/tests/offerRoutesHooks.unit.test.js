@@ -228,6 +228,13 @@ test("UT-RH2 T09/AC-02.4: POST /api/offers/:id/accept gọi engine khi xung đ�
     } finally {
       console.error = origError;
     }
+
+    // 409 thông thường (không có dispatchSlotId) không gọi engine
+    resetRouteState();
+    routeState.acceptError = httpError(409, "Đề xuất đã hết hạn hoặc không còn hiệu lực");
+    const plain409 = await fetch(`${baseUrl}/api/offers/77/accept`, { method: "POST" });
+    assert.equal(plain409.status, 409);
+    assert.deepEqual(routeState.engineAvailableCalls, []);
   });
 });
 

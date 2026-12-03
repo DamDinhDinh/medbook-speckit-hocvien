@@ -82,6 +82,7 @@ const svcState = {
   apptCreateCalls: [],
   wlUpdateCalls: [],
   notifCreateCalls: [],
+  markRevokedCalls: [],
   hasPendingCalls: 0,
   dbErrorOnRevoke: null,
 };
@@ -103,6 +104,7 @@ function resetSvcState() {
   svcState.apptCreateCalls = [];
   svcState.wlUpdateCalls = [];
   svcState.notifCreateCalls = [];
+  svcState.markRevokedCalls = [];
   svcState.hasPendingCalls = 0;
   svcState.dbErrorOnRevoke = null;
 }
@@ -154,7 +156,8 @@ stubModule(offerRepoPath, {
     return svcState.hasPendingOffer;
   },
   findPendingBySlotForUpdate: async () => svcState.pendingOffer,
-  markRevoked: async () => {
+  markRevoked: async (_client, offerId) => {
+    svcState.markRevokedCalls.push(offerId);
     if (svcState.dbErrorOnRevoke) throw svcState.dbErrorOnRevoke;
     return svcState.revokedOffer;
   },
@@ -319,6 +322,7 @@ test("UT-OB4 T08/AC-03.5/WL-BR-07/WL-BR-13: onSlotBlocked thu hồi offer pendin
   assert.deepEqual(res, { status: "revoked", offerId: 77 });
   assert.deepEqual(svcState.txQueries, ["begin", "commit"]);
   assert.equal(svcState.released, 1);
+  assert.deepEqual(svcState.markRevokedCalls, [77]);
   assert.deepEqual(svcState.wlUpdateCalls, [{ id: 5, expected: "offered", next: "waiting" }]);
   assert.equal(svcState.notifCreateCalls.length, 1);
   assert.equal(svcState.notifCreateCalls[0].eventType, "offer_revoked");

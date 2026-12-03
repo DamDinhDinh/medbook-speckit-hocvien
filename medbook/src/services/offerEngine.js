@@ -89,6 +89,12 @@ async function onSlotBecameAvailable(slotId) {
   try {
     await client.query("begin");
 
+    const pendingOffer = await offerRepository.findPendingBySlotForUpdate(client, normalizedSlotId);
+    if (pendingOffer) {
+      await client.query("rollback");
+      return { status: "skipped", reason: "pending_offer_exists" };
+    }
+
     const lockedSlot = await slotRepository.findForUpdate(client, normalizedSlotId);
     if (!lockedSlot) {
       await client.query("rollback");
@@ -97,12 +103,6 @@ async function onSlotBecameAvailable(slotId) {
     if (lockedSlot.status !== "available") {
       await client.query("rollback");
       return { status: "skipped", reason: "slot_not_available" };
-    }
-
-    const pendingOffer = await offerRepository.findPendingBySlotForUpdate(client, normalizedSlotId);
-    if (pendingOffer) {
-      await client.query("rollback");
-      return { status: "skipped", reason: "pending_offer_exists" };
     }
 
     const slotContext = await offerRepository.findSlotDispatchContext(
@@ -221,12 +221,16 @@ async function onSlotBlocked(slotId) {
       return { status: "skipped", reason: "offer_not_pending" };
     }
 
-    await waitingListRepository.updateStatusConditional(
+    const reverted = await waitingListRepository.updateStatusConditional(
       client,
       pendingOffer.waitingEntryId,
       "offered",
       "waiting",
     );
+    if (!reverted) {
+      await client.query("rollback");
+      return { status: "skipped", reason: "entry_not_offered" };
+    }
 
     const slotContext = await offerRepository.findSlotDispatchContext(
       client,
@@ -273,12 +277,16 @@ async function expireSingleOffer(offerId) {
       return null;
     }
 
-    await waitingListRepository.updateStatusConditional(
+    const reverted = await waitingListRepository.updateStatusConditional(
       client,
       lockedOffer.waitingEntryId,
       "offered",
       "waiting",
     );
+    if (!reverted) {
+      await client.query("rollback");
+      return null;
+    }
 
     const slotContext = await offerRepository.findSlotDispatchContext(
       client,

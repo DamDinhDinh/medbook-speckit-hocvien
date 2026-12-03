@@ -85,6 +85,7 @@ stubModule(wlRepoPath, {
 });
 
 stubModule(offerRepoPath, {
+  findPendingBySlotForUpdate: async () => null,
   listExpiredPendingIds: async () => state.expiredIds,
   findExpiredPendingByIdForUpdateSkipLocked: async (_client, offerId) =>
     state.lockedOffersById[offerId] || null,
@@ -190,11 +191,36 @@ test("UT-SW4 T11/WL-BR-08: lỗi ở 1 offer hoặc lỗi dispatch sau commit kh
   }
 });
 
-test("UT-SW5 T11: startSweeper idempotent và stopSweeper dừng timer sạch", () => {
-  const t1 = offerEngine.startSweeper(60000);
-  const t2 = offerEngine.startSweeper(60000);
-  assert.equal(t1, t2);
-  offerEngine.stopSweeper();
-  // Gọi lại stopSweeper lần 2 không lỗi
-  offerEngine.stopSweeper();
+test("UT-SW5 T11: startSweeper idempotent, chạy tick định kỳ, chặn chồng lấn isSweeping và stopSweeper dừng sạch", async () => {
+  resetState();
+  let listCalls = 0;
+  let releasePendingSweep;
+  const origList = require.cache[offerRepoPath].exports.listExpiredPendingIds;
+  require.cache[offerRepoPath].exports.listExpiredPendingIds = async () => {
+    listCalls += 1;
+    if (listCalls === 1) {
+      await new Promise((resolve) => {
+        releasePendingSweep = resolve;
+      });
+    }
+    return [];
+  };
+
+  try {
+    const t1 = offerEngine.startSweeper(15);
+    const t2 = offerEngine.startSweeper(15);
+    assert.equal(t1, t2);
+
+    // Đợi ít nhất 2 chu kỳ để kiểm tra re-entrancy guard (isSweeping)
+    await new Promise((resolve) => setTimeout(resolve, 45));
+    assert.equal(listCalls, 1);
+
+    releasePendingSweep();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.ok(listCalls >= 2);
+  } finally {
+    offerEngine.stopSweeper();
+    offerEngine.stopSweeper();
+    require.cache[offerRepoPath].exports.listExpiredPendingIds = origList;
+  }
 });

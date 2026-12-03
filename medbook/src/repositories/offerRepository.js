@@ -245,25 +245,6 @@ async function findExpiredPendingByIdForUpdateSkipLocked(client, offerId) {
   return result.rows[0] || null;
 }
 
-async function findExpiredPendingForUpdateSkipLocked(client, limit = 50) {
-  const result = await client.query(
-    `select
-       id,
-       slot_id as "slotId",
-       waiting_entry_id as "waitingEntryId",
-       patient_id as "patientId",
-       status,
-       expires_at as "expiresAt"
-     from appointment_offers
-     where status = 'pending' and expires_at <= now()
-     order by expires_at asc, id asc
-     limit $1
-     for update skip locked`,
-    [limit],
-  );
-  return result.rows;
-}
-
 async function listByPatient({ patientId, status }) {
   const params = [patientId];
   const filters = ["o.patient_id = $1"];
@@ -362,7 +343,6 @@ module.exports = {
   markExpired,
   listExpiredPendingIds,
   findExpiredPendingByIdForUpdateSkipLocked,
-  findExpiredPendingForUpdateSkipLocked,
   listByPatient,
   listForStaff,
 };

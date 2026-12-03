@@ -185,11 +185,19 @@ test("UT-OF1 T12/WL-BR-12/US-05: listMyOffers lọc theo patientId, mặc địn
 
 test("UT-OF2 T12/US-05: listOffersForStaff chuẩn hóa slotId và từ chối status/slotId không hợp lệ (400)", async () => {
   resetState();
+  await offerService.listOffersForStaff({});
   await offerService.listOffersForStaff({ status: "accepted", slotId: "10" });
-  assert.deepEqual(state.listForStaffCalls, [{ status: "accepted", slotId: 10 }]);
+  assert.deepEqual(state.listForStaffCalls, [
+    { status: undefined, slotId: undefined },
+    { status: "accepted", slotId: 10 },
+  ]);
 
   await assert.rejects(
     () => offerService.listOffersForStaff({ slotId: "abc" }),
+    (err) => err.statusCode === 400,
+  );
+  await assert.rejects(
+    () => offerService.listOffersForStaff({ slotId: "-1" }),
     (err) => err.statusCode === 400,
   );
   await assert.rejects(
@@ -289,6 +297,21 @@ test("UT-OF7 T09/AC-02.1/WL-BR-07/WL-BR-13: acceptOffer thành công tạo lịc
   assert.deepEqual(state.notifManyCalls[0].userIds, [2, 3]);
   assert.equal(state.notifManyCalls[0].payload.eventType, "waitlist_slot_filled");
   assert.match(state.notifManyCalls[0].payload.message, /Nguyễn Văn A/);
+
+  // Trường hợp preferredType mặc định in_person và entry không còn ở trạng thái offered -> 409 rollback
+  resetState();
+  state.entry = { id: 5, patientId: 100, preferredType: "in_person", status: "offered" };
+  state.createdAppt = { id: 91, slotId: 10, status: "booked", type: "in_person" };
+  const inPersonResult = await offerService.acceptOffer({ offerId: 77, user: { patientId: 100 } });
+  assert.equal(inPersonResult.appointment.type, "in_person");
+
+  resetState();
+  state.entry = { id: 5, patientId: 100, preferredType: "online", status: "cancelled" };
+  await assert.rejects(
+    () => offerService.acceptOffer({ offerId: 77, user: { patientId: 100 } }),
+    (err) => err.statusCode === 409,
+  );
+  assert.deepEqual(state.txQueries, ["begin", "rollback"]);
 });
 
 test("UT-OF8 T09: acceptOffer rollback và giải phóng client khi DB lỗi bất ngờ", async () => {

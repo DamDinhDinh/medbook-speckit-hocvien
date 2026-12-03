@@ -124,7 +124,10 @@ async function acceptOffer({ offerId, user }) {
     }
 
     const entry = await waitingListRepository.findByIdForUpdate(client, offer.waitingEntryId);
-    const preferredType = entry?.preferredType === "online" ? "online" : "in_person";
+    if (!entry || entry.status !== "offered") {
+      throw httpError(409, "Yêu cầu danh sách chờ không còn ở trạng thái chờ phản hồi");
+    }
+    const preferredType = entry.preferredType === "online" ? "online" : "in_person";
 
     const appointment = await appointmentRepository.create(client, {
       patientId: offer.patientId,
@@ -133,13 +136,19 @@ async function acceptOffer({ offerId, user }) {
     });
 
     await slotRepository.updateStatus(client, offer.slotId, "booked");
-    await offerRepository.markAccepted(client, offer.id, appointment.id);
-    await waitingListRepository.updateStatusConditional(
+    const accepted = await offerRepository.markAccepted(client, offer.id, appointment.id);
+    if (!accepted) {
+      throw httpError(409, "Đề xuất không còn ở trạng thái chờ phản hồi");
+    }
+    const fulfilled = await waitingListRepository.updateStatusConditional(
       client,
       offer.waitingEntryId,
       "offered",
       "fulfilled",
     );
+    if (!fulfilled) {
+      throw httpError(409, "Yêu cầu danh sách chờ không còn ở trạng thái chờ phản hồi");
+    }
 
     const slotContext = await offerRepository.findSlotDispatchContext(
       client,
@@ -217,12 +226,15 @@ async function declineOffer({ offerId, user }) {
       throw httpError(409, "Đề xuất không còn ở trạng thái chờ phản hồi");
     }
 
-    await waitingListRepository.updateStatusConditional(
+    const reverted = await waitingListRepository.updateStatusConditional(
       client,
       offer.waitingEntryId,
       "offered",
       "waiting",
     );
+    if (!reverted) {
+      throw httpError(409, "Yêu cầu danh sách chờ không còn ở trạng thái chờ phản hồi");
+    }
 
     await client.query("commit");
     committed = true;
