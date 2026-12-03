@@ -137,7 +137,7 @@ async function create({
        status,
        created_by_user_id
      )
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, case when $9 is not null then now() else null end, 'waiting', $10)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9::integer, case when $9::integer is not null then now() else null end, 'waiting', $10)
      returning id`,
     [
       patientId,

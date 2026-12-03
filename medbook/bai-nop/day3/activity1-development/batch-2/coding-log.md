@@ -56,12 +56,10 @@ Không sửa 16 endpoint cũ, 6 bảng cũ, `slotRepository.js`, `appointmentSer
 ## 5. Kiểm chứng đã làm
 
 - `npm run lint` (`eslint .`): **pass** (0 lỗi, 0 cảnh báo).
-- `npm test` (tích hợp HTTP + PostgreSQL 16 trên `localhost:55432`): **chưa chạy được** do môi trường hiện tại không có PostgreSQL chạy trên cổng `55432` (`ECONNREFUSED 127.0.0.1:55432`) và `docker compose up -d db` không kéo được image `postgres:16-alpine` vì lỗi chứng chỉ TLS proxy.
-- Unit test cho Batch 2 không viết trong lượt coding này (thực hiện ở session riêng sau đó).
+- `npm test` (tích hợp HTTP + PostgreSQL 16 qua Docker `medbook-db-1`, cổng `55432`): **96/96 pass** (`0 fail`, `0 skipped`), gồm 14/14 test cũ (`tests/api.test.js`), 22/22 test tích hợp (`tests/waitlist.test.js` `IT-01`..`IT-22`), và 60/60 unit test. Khi chạy trên PostgreSQL 16 thật đã phát hiện và sửa lỗi `42P08` (`$9::integer`) trong `waitingListRepository.create`.
 
 ## 6. Những nội dung còn lại cần thực hiện
 
-- Chạy `npm test` (gồm `tests/api.test.js` 14/14 test cũ và `tests/waitlist.test.js` `IT-01`..`IT-22`) trên môi trường có PostgreSQL 16 (`localhost:55432` hoặc `docker compose up`).
 - **T07**: Cập nhật `slotRepository.listAvailable` / `listAvailableByDoctor` và `appointmentService.bookAppointment` để ẩn/chặn slot đang có offer `pending`.
 - **T08**: Gắn hook `offerEngine.onSlotBecameAvailable` và triển khai `offerEngine.onSlotBlocked`.
 - **T09, T10, T12**: `offerService.js`, `offers.routes.js`, và phần chuyển tiếp ứng viên khi hủy entry đang `offered` (T10).

@@ -10,9 +10,9 @@
 | [envConfig.unit.test.js](../../../tests/envConfig.unit.test.js) | T02 `src/config/env.js` (`loadConfig`, `DEFAULTS`) | 5 (`UT-E1`…`UT-E5`) |
 | [notificationService.unit.test.js](../../../tests/notificationService.unit.test.js) | T03 `src/services/notificationService.js` | 7 (`UT-N1`…`UT-N7`) |
 | [waitingListService.unit.test.js](../../../tests/waitingListService.unit.test.js) | T04 `src/services/waitingListService.js` | 9 (`UT-W1`…`UT-W9`) |
-| [offerEngine.unit.test.js](../../../tests/offerEngine.unit.test.js) | T06 `src/services/offerEngine.js` (`onSlotBecameAvailable`) | 10 (`UT-O1`…`UT-O10`) |
+| [offerEngine.unit.test.js](../../../tests/offerEngine.unit.test.js) | T06 `src/services/offerEngine.js` (`onSlotBecameAvailable`) | 11 (`UT-O1`…`UT-O10`, `UT-O7b`) |
 
-Chạy: `cd medbook && node --test tests/*.unit.test.js && npm run lint` → **59/59 pass** (31 test mới của Batch 2 + 28 test unit cũ của T01/T05), `eslint .` sạch (0 lỗi, 0 cảnh báo). Không cần PostgreSQL; các file chạy trong process riêng và stub module qua `require.cache`.
+Chạy: `cd medbook && node --test tests/*.unit.test.js && npm run lint` → **60/60 pass** (32 test mới của Batch 2 + 28 test unit cũ của T01/T05); chạy trọn `npm test` trên PostgreSQL 16 (`medbook-db-1`, cổng `55432`) → **96/96 pass** (`0 fail`, `0 skipped`), `eslint .` sạch (0 lỗi, 0 cảnh báo). Unit test không cần PostgreSQL; các file chạy trong process riêng và stub module qua `require.cache`.
 
 ## 2. Scenarios đã kiểm thử
 
@@ -62,7 +62,8 @@ Chạy: `cd medbook && node --test tests/*.unit.test.js && npm run lint` → **5
 | UT-O4 | Slot sát giờ (`hasEnoughLeadTime = false`) | WL-BR-03, AC-03.4 | `rollback`, không tìm ứng viên, không gửi `waitlist_empty`, trả `insufficient_lead_time` | `offerRepository`, `waitingListRepository`, `notificationRepository` |
 | UT-O5 | Không có ứng viên và `hasTried = false` | WL-BR-09, AC-03.3 | Gửi `waitlist_empty` cho toàn bộ `staffIds`, `commit`, trả `no_candidate` | `waitingListRepository`, `offerRepository`, `userRepository`, `notificationRepository` |
 | UT-O6 | Không có ứng viên và `hasTried = true` | WL-BR-09, §10b | Gửi `waitlist_no_candidate` cho `staffIds`, `commit` | Như trên |
-| UT-O7 | `updateStatusConditional` trả `null` (entry bị tranh chấp) | T06 | `rollback`, không tạo offer, trả `candidate_unavailable` | `waitingListRepository`, `offerRepository` |
+| UT-O7 | `updateStatusConditional` trả `null` liên tiếp | T06 | Retry tối đa 5 lần rồi `rollback`, trả `candidate_unavailable` | `waitingListRepository`, `offerRepository` |
+| UT-O7b | Ứng viên đầu mất trạng thái `waiting`, ứng viên thứ 2 hợp lệ | T06, CR-01 | Tự động chọn ứng viên thứ 2 và phát hành offer thành công | `waitingListRepository`, `offerRepository` |
 | UT-O8 | Phát hành offer thành công | WL-BR-05, AC-03.1, AC-03.5 | Tạo offer `ttlMinutes=15`, gửi `offer_created` có giờ `09:15` (Asia/Ho_Chi_Minh), `commit`, `release` | Toàn bộ repo + `env` |
 | UT-O9 | DB ném `23505` (`one_pending_offer_per_slot`) khi tạo offer | WL-BR-11 | `rollback`, `release`, trả `{ status: "skipped", reason: "concurrent_pending_offer" }` | `offerRepository` |
 | UT-O10 | DB ném lỗi bất ngờ | T06 | `rollback`, `release`, ném lại lỗi cho caller | `offerRepository` |
@@ -82,7 +83,7 @@ Chạy: `cd medbook && node --test tests/*.unit.test.js && npm run lint` → **5
 
 ## 5. Những trường hợp chưa được kiểm thử / khó kiểm thử
 
-1. **Tầng HTTP routes & middleware** (`waitingList.routes.js`, `notifications.routes.js`, `demoAuth`, `requireRole`) và **SQL thực trong repositories mới** (`notificationRepository.js`, `offerRepository.js`, các hàm CRUD mới của `waitingListRepository.js`): cần Express + PostgreSQL 16 để kiểm chứng chính xác. Các ca `IT-20`, `IT-21`, `IT-22` đã có sẵn trong `tests/waitlist.test.js` nhưng hiện chưa chạy được vì môi trường thiếu PostgreSQL trên cổng `55432`.
+1. **Tầng HTTP routes & middleware** (`waitingList.routes.js`, `notifications.routes.js`, `demoAuth`, `requireRole`) và **SQL thực trong repositories mới** (`notificationRepository.js`, `offerRepository.js`, các hàm CRUD mới của `waitingListRepository.js`): không nằm trong phạm vi unit test (đã được kiểm chứng qua `npm test` trên PostgreSQL 16 với `IT-20`..`IT-22` trong `tests/waitlist.test.js` và `14/14` test hồi quy trong `tests/api.test.js`, tổng **96/96 pass**).
 2. **Khóa đồng thời `FOR UPDATE` và ràng buộc unique thật trong PostgreSQL** (`one_pending_offer_per_slot`, `one_active_waiting_entry_per_patient_target`): unit test chỉ mô phỏng mã lỗi `23505` trả về từ mock.
 3. **Tính toán thời gian thực trong PostgreSQL** (`now() + ttl * interval '1 minute'`, `hasEnoughLeadTime` theo `APP_TIMEZONE`): unit test giả lập giá trị boolean/timestamp do repository trả về.
 4. **Ngoài phạm vi Batch 2**: các task Lượt 2 (`T07`–`T12`) và Lượt 3 (`T13`–`T15`) chưa được hiện thực nên không nằm trong phạm vi unit test này.

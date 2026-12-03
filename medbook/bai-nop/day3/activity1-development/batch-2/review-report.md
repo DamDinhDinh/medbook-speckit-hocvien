@@ -36,8 +36,9 @@
    - Cập nhật `cancelEntry` trong [waitingListService.js](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/src/services/waitingListService.js): khóa dòng `appointment_offers` (`status = 'pending'`, `FOR UPDATE`) **trước** khi khóa `waiting_list_entries` (`findByIdForUpdate`), thống nhất thứ tự khóa với luồng `acceptOffer`/`declineOffer` (T09).
    - Cập nhật [waitingListService.unit.test.js](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/tests/waitingListService.unit.test.js): stub `findPendingByWaitingEntryIdForUpdate` và kiểm tra thứ tự gọi khóa `offer_for_update:7` -> `entry_for_update` trong `UT-W9`.
 
-3. **`CR-03` (phần bổ sung test tích hợp)**
+3. **`CR-03` (đã hoàn tất cả code lẫn thực thi trên PostgreSQL 16)**
    - Cập nhật [waitlist.test.js](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/tests/waitlist.test.js): bổ sung kiểm tra `GET /api/my-waiting-list` (`IT-20`), `GET /api/waiting-list?specializationId=1&priority=urgent&status=waiting` (`IT-21`), và assertion bản ghi thông báo `offer_revoked` trong bảng `notifications` (`IT-21`).
+   - Khi chạy trên PostgreSQL 16 thật, phát hiện và sửa lỗi `42P08` (`could not determine data type of parameter $9`) trong [waitingListRepository.js](file:///home/dinhdd/Projects/medbook-speckit-hocvien/medbook/src/repositories/waitingListRepository.js#L140) bằng ép kiểu `$9::integer`.
 
 ---
 
@@ -46,19 +47,17 @@
 - **`CR-04` (Minor)**: Parse ID lỏng qua `toInt` và thiếu guard `user.patientId` khi `role === "patient"`.
 - **`CR-05` (Minor)**: Khôi phục `require.cache` trong `test.after()` và bổ sung các case unit test nhánh biên còn thiếu.
 - **`CR-06` (Minor)**: Lặp logic ánh xạ `patientId -> userId` và lấy `staffIds` giữa các service.
-- **Phần chạy thực thi của `CR-03`**: Chưa chạy được bộ test tích hợp `npm test` (PostgreSQL 16) trên máy hiện tại do thiếu dịch vụ PostgreSQL trên cổng `55432`.
 
 ---
 
 ## 5. Kết quả chạy lại Unit Tests & Lint (sau khi sửa)
 
 - `cd medbook && node --test tests/*.unit.test.js`: **60/60 pass** (`0 fail`, `0 skipped`), gồm 32 unit test của Batch 2 và 28 unit test của T01/T05.
+- `cd medbook && npm test` (PostgreSQL 16 qua Docker `medbook-db-1`, cổng `55432`): **96/96 pass** (`0 fail`, `0 skipped`), gồm 14/14 test hồi quy cũ (`tests/api.test.js`), 22/22 test tích hợp (`tests/waitlist.test.js` `IT-01`..`IT-22`), và 60/60 unit test.
 - `cd medbook && npm run lint` (`eslint .`): **Pass** (0 lỗi, 0 cảnh báo).
-- `cd medbook && npm test` (bao gồm `tests/api.test.js` và `tests/waitlist.test.js`): **Chưa chạy lại được trên PostgreSQL thật** trong môi trường này vì không có PostgreSQL chạy tại `127.0.0.1:55432`.
 
 ---
 
 ## 6. Rủi ro còn lại
 
-1. **Chưa xác minh trên PostgreSQL 16 & HTTP thật**: Các câu lệnh SQL mới trong `notificationRepository.js`, `offerRepository.js`, `waitingListRepository.js`, hai router mới (`waitingList.routes.js`, `notifications.routes.js`), và 14/14 test hồi quy cũ (`tests/api.test.js`) cần được chạy `npm test` trên môi trường có PostgreSQL 16 trước khi bàn giao sang QA.
-2. **Các issue Minor giữ lại (`CR-04`, `CR-05`, `CR-06`)**: Chấp nhận rủi ro thấp trong phạm vi demo hiện tại; có thể xử lý bổ sung nếu mở rộng hệ thống ở các lượt sau.
+1. **Các issue Minor giữ lại (`CR-04`, `CR-05`, `CR-06`)**: Chấp nhận rủi ro thấp trong phạm vi demo hiện tại; có thể xử lý bổ sung nếu mở rộng hệ thống ở các lượt sau.
