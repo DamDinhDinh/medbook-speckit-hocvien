@@ -98,7 +98,7 @@ flowchart TB
 | `medbook/src/routes/waitingList.routes.js` | Định nghĩa endpoint `/api/waiting-list`, `/api/my-waiting-list`, `/api/waiting-list/:id/priority`, `/api/waiting-list/:id/cancel`. |
 | `medbook/src/routes/offers.routes.js` | Định nghĩa endpoint `/api/my-offers`, `/api/offers`, `/api/offers/:id/accept`, `/api/offers/:id/decline`. |
 | `medbook/src/routes/notifications.routes.js` | Định nghĩa endpoint `/api/notifications`, `/api/notifications/:id/read`. |
-| `medbook/tests/waiting-list.test.js` | Test tích hợp HTTP thật + PostgreSQL thật theo tiêu chí chấp nhận (AC/SC), test đồng thời `Promise.all` và phân quyền `403`. |
+| `medbook/tests/waitlist.test.js` | Test tích hợp HTTP thật + PostgreSQL thật theo tiêu chí chấp nhận (AC/SC), test đồng thời `Promise.all` và phân quyền `403`. |
 
 *(Ghi chú theo `research.md`: phần giao diện danh sách chờ có thể đặt ở `public/js/views/waitingList.js` hoặc tích hợp trực tiếp vào `patient.js` / `staff.js` theo cấu trúc `plan.md`.)*
 

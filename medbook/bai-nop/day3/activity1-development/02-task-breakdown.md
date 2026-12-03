@@ -1,7 +1,7 @@
 # Phân rã Coding Tasks — Dynamic Appointment Rescheduling & Waiting List Management
 
 **Feature**: `001-waiting-list` | **Ngày**: 2026-12-02 | **Vai trò**: Technical Lead
-**Nguồn**: [UserStories.md](../day2/UserStories.md), [AcceptanceCriteria.md](../day2/AcceptanceCriteria.md), [BusinessRules.md](../day2/BusinessRules.md), [04-architecture-blueprint.md](../day2/04-architecture-blueprint.md), [data-model.md](../../specs/001-waiting-list/data-model.md), [contracts/waiting-list-api.md](../../specs/001-waiting-list/contracts/waiting-list-api.md)
+**Nguồn**: [UserStories.md](../../day2/UserStories.md), [AcceptanceCriteria.md](../../day2/AcceptanceCriteria.md), [BusinessRules.md](../../day2/BusinessRules.md), [04-architecture-blueprint.md](../../day2/04-architecture-blueprint.md), [data-model.md](../../../specs/001-waiting-list/data-model.md), [contracts/waiting-list-api.md](../../../specs/001-waiting-list/contracts/waiting-list-api.md)
 
 > Tài liệu này chỉ lập kế hoạch, **không sinh mã nguồn**. Mọi task tuân thủ Constitution I–VIII: SQL tham số hóa, transaction + `FOR UPDATE`, kiểm tra quyền ở service, 0 dependency mới, giữ nguyên 16 endpoint và 14 test cũ (`WL-BR-14`).
 
@@ -223,7 +223,7 @@ flowchart LR
 
 **Đường găng (critical path)**: T01 → T05 → T06 → T09 → T13 / T15.
 
-**Câu hỏi mở ảnh hưởng task** (từ [README Day 2](../day2/README.md), chưa tự quyết):
+**Câu hỏi mở ảnh hưởng task** (từ [README Day 2](../../day2/README.md), chưa tự quyết):
 - Người nhận thông báo phía `staff` (`G-05`) → ảnh hưởng T03, T06.
 - Giới hạn số yêu cầu chờ của một bệnh nhân → ảnh hưởng T04.
 - Ngưỡng từ chối/hết hạn liên tiếp → ảnh hưởng T05, T10, T11.
@@ -246,7 +246,7 @@ flowchart LR
 6. **Đủ độ khó để học Spec-Kit**: nhiều điều kiện bẫy để đối chiếu spec với code do AI sinh: múi giờ UTC vs UTC+7 (`R-03`), giao khoảng thời gian, loại trừ người đã `declined`/`expired`, lọc khoảng ngày mong muốn, partial `UNIQUE INDEX`.
 
 **Phạm vi đầu ra**:
-- `migrate.js`: 3 bảng mới + `CHECK` + index theo [data-model.md](../../specs/001-waiting-list/data-model.md); `seed.js` `resetData` thêm `TRUNCATE` 3 bảng mới.
+- `migrate.js`: 3 bảng mới + `CHECK` + index theo [data-model.md](../../../specs/001-waiting-list/data-model.md); `seed.js` `resetData` thêm `TRUNCATE` 3 bảng mới.
 - `waitingListRepository.js`: một hàm nhận `(slotId, leadMinutes)`, trả tối đa 1 ứng viên hoặc rỗng.
 - Test tích hợp tối thiểu trong `tests/waitlist.test.js`:
   - xếp hạng theo ưu tiên rồi thời gian chờ, hòa thì theo `id` (AC-03.1);

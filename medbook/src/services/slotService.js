@@ -1,3 +1,4 @@
+const { getClient } = require("../db/pool");
 const slotRepository = require("../repositories/slotRepository");
 const appointmentRepository = require("../repositories/appointmentRepository");
 const { toInt, required } = require("../utils/validate");
@@ -25,27 +26,53 @@ async function createSlot({ doctorId, date, startTime, endTime }) {
   });
 }
 
-async function updateSlot({ id, startTime, endTime, status }) {
+async function updateSlotWithTransition({ id, startTime, endTime, status }) {
   const slotId = toInt(id);
   const normalizedStatus = normalizeStatus(status);
 
-  // Mở lại slot đang có lịch hẹn sẽ khiến slots.status lệch với appointments,
-  // và người đặt tiếp theo va vào unique index rồi nhận lỗi 500 khó hiểu.
-  if (normalizedStatus === "available") {
-    const active = await appointmentRepository.countActiveBySlot(slotId);
-    if (active > 0) {
-      throw httpError(409, "Không thể mở lại khung giờ đang có lịch hẹn");
+  const client = await getClient();
+  let committed = false;
+  let previousStatus;
+  try {
+    await client.query("begin");
+    const existing = await slotRepository.findForUpdate(client, slotId);
+    if (!existing) throw httpError(404, "Không tìm thấy khung giờ");
+    previousStatus = existing.status;
+
+    // Mở lại slot đang có lịch hẹn sẽ khiến slots.status lệch với appointments,
+    // và người đặt tiếp theo va vào unique index rồi nhận lỗi 500 khó hiểu.
+    if (normalizedStatus === "available") {
+      const active = await appointmentRepository.countActiveBySlot(slotId, client);
+      if (active > 0) {
+        throw httpError(409, "Không thể mở lại khung giờ đang có lịch hẹn");
+      }
     }
+
+    await slotRepository.updateSlotWithClient(client, {
+      id: slotId,
+      startTime,
+      endTime,
+      status: normalizedStatus,
+    });
+    await client.query("commit");
+    committed = true;
+  } catch (error) {
+    if (!committed) {
+      await client.query("rollback");
+    }
+    throw error;
+  } finally {
+    client.release();
   }
 
-  const updated = await slotRepository.updateSlot({
-    id: slotId,
-    startTime,
-    endTime,
-    status: normalizedStatus,
-  });
-  if (!updated) throw httpError(404, "Không tìm thấy khung giờ");
-  return updated;
+  const slot = await slotRepository.findDetailedById(slotId);
+  if (!slot) throw httpError(404, "Không tìm thấy khung giờ");
+  return { slot, previousStatus };
 }
 
-module.exports = { listManageableSlots, createSlot, updateSlot };
+async function updateSlot({ id, startTime, endTime, status }) {
+  const { slot } = await updateSlotWithTransition({ id, startTime, endTime, status });
+  return slot;
+}
+
+module.exports = { listManageableSlots, createSlot, updateSlot, updateSlotWithTransition };

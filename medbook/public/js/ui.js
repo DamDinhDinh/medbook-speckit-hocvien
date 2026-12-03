@@ -1,4 +1,5 @@
 import { escapeHtml, toast, today } from "./api.js";
+import { labels } from "./state.js";
 
 /* ═══════════════════════════════════════════════════════════════════
    Time rail — thành phần hiển thị chủ đạo của MedBook.
@@ -78,6 +79,30 @@ export function appointmentChip(status) {
   if (status === "confirmed") return '<span class="chip chip--done">Đã xác nhận</span>';
   if (status === "cancelled") return '<span class="chip chip--off">Đã hủy</span>';
   return '<span class="chip chip--pending">Chờ xác nhận</span>';
+}
+
+export function priorityChip(priority) {
+  const cls =
+    priority === "urgent"
+      ? "chip--urgent"
+      : priority === "high"
+        ? "chip--high"
+        : "chip--normal";
+  return `<span class="chip ${cls}">${escapeHtml(labels[priority] || priority)}</span>`;
+}
+
+export function waitlistStatusChip(status) {
+  if (status === "fulfilled") return '<span class="chip chip--done">Đã nhận lịch</span>';
+  if (status === "cancelled") return '<span class="chip chip--off">Đã hủy</span>';
+  if (status === "offered") return '<span class="chip chip--pending">Đang có đề xuất</span>';
+  return '<span class="chip chip--open">Đang chờ</span>';
+}
+
+export function formatDateRange(from, to) {
+  if (from && to) return `${from} → ${to}`;
+  if (from) return `Từ ${from}`;
+  if (to) return `Đến ${to}`;
+  return "Mọi ngày";
 }
 
 function groupByDate(items) {

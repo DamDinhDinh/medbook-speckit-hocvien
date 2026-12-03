@@ -1,6 +1,6 @@
 # API Contracts: Quản lý linh hoạt danh sách chờ (Waiting List)
 
-**Feature**: `001-waiting-list` | **Date**: 2026-11-26 | **Base URL**: `/api`
+**Feature**: `001-waiting-list` | **Date**: 2026-11-26 (Updated: 2026-12-03 — thống nhất `createdAt` ISO-8601) | **Base URL**: `/api`
 
 > **Nguyên tắc bất biến (Constitution I)**: Toàn bộ **16 endpoint hiện có** (`HT-API-01` → `HT-API-16`) giữ nguyên tuyệt đối đường dẫn, request, response và mã lỗi. Tài liệu này chỉ định nghĩa các **endpoint mới** bổ sung cho tính năng danh sách chờ, đề xuất khung giờ và thông báo trong ứng dụng.
 
@@ -55,7 +55,7 @@
       "priority": "normal",
       "priorityReason": null,
       "status": "waiting",
-      "createdAt": "2026-11-26 23:20"
+      "createdAt": "2026-11-26T23:20:00.000Z"
     }
   }
   ```

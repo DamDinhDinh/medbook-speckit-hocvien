@@ -1,11 +1,16 @@
 const express = require("express");
 const path = require("path");
+require("./src/config/env");
 const { pool, waitForDatabase } = require("./src/db/pool");
 const { migrate } = require("./src/db/migrate");
 const { seed } = require("./src/db/seed");
 const authRoutes = require("./src/routes/auth.routes");
 const doctorRoutes = require("./src/routes/doctors.routes");
 const appointmentRoutes = require("./src/routes/appointments.routes");
+const waitingListRoutes = require("./src/routes/waitingList.routes");
+const offersRoutes = require("./src/routes/offers.routes");
+const notificationRoutes = require("./src/routes/notifications.routes");
+const offerEngine = require("./src/services/offerEngine");
 
 const PORT = Number(process.env.PORT || 4300);
 
@@ -26,6 +31,9 @@ app.get("/health", async (req, res, next) => {
 app.use("/api", authRoutes);
 app.use("/api", doctorRoutes);
 app.use("/api", appointmentRoutes);
+app.use("/api", waitingListRoutes);
+app.use("/api", offersRoutes);
+app.use("/api", notificationRoutes);
 
 app.use("/api", (req, res) => {
   res.status(404).json({ error: "Không tìm thấy API" });
@@ -49,9 +57,19 @@ async function migrateAndSeed(options = {}) {
 async function start() {
   await waitForDatabase();
   await migrateAndSeed();
-  app.listen(PORT, () => {
+  offerEngine.startSweeper();
+  const server = app.listen(PORT, () => {
     console.log(`MedBook đang chạy tại http://localhost:${PORT}`);
   });
+
+  const shutdown = () => {
+    offerEngine.stopSweeper();
+    server.close(() => {
+      process.exit(0);
+    });
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }
 
 if (require.main === module) {
