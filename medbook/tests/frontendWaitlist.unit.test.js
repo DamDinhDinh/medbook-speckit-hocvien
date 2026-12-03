@@ -993,3 +993,94 @@ test("UT-M1 T13/T14/WL-BR-13: main.js startPolling/stopPolling quản lý timer 
   mainModule.stopPolling();
   assert.ok(harness.clearedIntervals.includes(harness.intervals[0].id));
 });
+
+test("UT-M2 DEF-02/AC-02.3/WL-BR-07: loadAfterLogin giữ nguyên offerCountdownTimer sau startPolling và hết hạn đúng lúc", async () => {
+  const futureIso = new Date(Date.now() + 2000).toISOString();
+  const { harness } = setupTestContext({
+    "GET /api/specializations": { data: [{ id: 1, name: "Tim mạch" }] },
+    "GET /api/doctors?": { data: [] },
+    "GET /api/my-appointments": { data: [] },
+    "GET /api/my-waiting-list": { data: [] },
+    "GET /api/my-offers?status=pending": {
+      data: [
+        {
+          id: 77,
+          slotDate: "2026-12-20",
+          startTime: "09:00",
+          endTime: "09:30",
+          doctorName: "BS. An",
+          specialization: "Tim mạch",
+          room: "P101",
+          status: "pending",
+          expiresAt: futureIso,
+        },
+      ],
+    },
+    "GET /api/notifications": { data: [] },
+  });
+  stateModule.state.user = { id: 1, name: "Huy", email: "huy@demo", role: "patient" };
+
+  await mainModule.loadAfterLogin();
+
+  const countdownTimer = harness.intervals.find((item) => item.ms === 1000);
+  const pollTimer = harness.intervals.find((item) => item.ms === 15000);
+  assert.ok(countdownTimer, "Phải khởi tạo offerCountdownTimer 1000ms");
+  assert.ok(pollTimer, "Phải khởi tạo pollTimer 15000ms");
+  assert.equal(
+    harness.clearedIntervals.includes(countdownTimer.id),
+    false,
+    "startPolling() không được xóa offerCountdownTimer vừa tạo",
+  );
+
+  const card = harness.ensureElement("patientOffers").querySelector("[data-expires-at]");
+  card.dataset.expiresAt = new Date(Date.now() - 1000).toISOString();
+  countdownTimer.fn();
+
+  assert.equal(card.querySelector(".offer-countdown").textContent, "Đã hết hạn");
+  assert.equal(card.querySelector("[data-accept-offer]").disabled, true);
+  assert.equal(card.querySelector("[data-decline-offer]").disabled, true);
+  assert.ok(harness.clearedIntervals.includes(countdownTimer.id));
+
+  mainModule.stopPolling();
+});
+
+test("UT-M3 DEF-02/WL-BR-13: startPolling chỉ reset pollTimer, stopPolling dọn sạch cả pollTimer và offerCountdownTimer", async () => {
+  const futureIso = new Date(Date.now() + 60000).toISOString();
+  const { harness } = setupTestContext({
+    "GET /api/my-offers?status=pending": {
+      data: [
+        {
+          id: 88,
+          slotDate: "2026-12-20",
+          startTime: "10:00",
+          endTime: "10:30",
+          doctorName: "BS. Bình",
+          specialization: "Nội",
+          room: "P102",
+          status: "pending",
+          expiresAt: futureIso,
+        },
+      ],
+    },
+  });
+  stateModule.state.user = { id: 1, name: "Huy", email: "huy@demo", role: "patient" };
+
+  await patientModule.loadMyOffers();
+  const countdownTimer = harness.intervals.find((item) => item.ms === 1000);
+  assert.ok(countdownTimer);
+
+  mainModule.startPolling();
+  const firstPollTimer = harness.intervals.find((item) => item.ms === 15000);
+  assert.ok(firstPollTimer);
+  assert.equal(harness.clearedIntervals.includes(countdownTimer.id), false);
+
+  mainModule.startPolling();
+  const pollTimers = harness.intervals.filter((item) => item.ms === 15000);
+  assert.equal(pollTimers.length, 2);
+  assert.ok(harness.clearedIntervals.includes(firstPollTimer.id));
+  assert.equal(harness.clearedIntervals.includes(countdownTimer.id), false);
+
+  mainModule.stopPolling();
+  assert.ok(harness.clearedIntervals.includes(pollTimers[1].id));
+  assert.ok(harness.clearedIntervals.includes(countdownTimer.id));
+});

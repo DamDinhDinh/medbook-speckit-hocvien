@@ -363,3 +363,87 @@ test("UT-W9 T04/AC-01.4: cancelEntry với entry đang offered thu hồi offer v
   assert.deepEqual(state.txQueries, ["begin", "commit"]);
   assert.equal(state.released, 1);
 });
+
+test("UT-W10 DEF-01/WL-BR-02/US-04: createEntry (staff) từ chối 400 khi high/urgent thiếu hoặc toàn khoảng trắng priorityReason", async () => {
+  for (const priority of ["high", "urgent"]) {
+    for (const priorityReason of [undefined, null, "", "   \t\n  "]) {
+      await assert.rejects(
+        () =>
+          waitingListService.createEntry({
+            user: { id: 2, role: "staff" },
+            body: {
+              patientId: 10,
+              specializationId: 1,
+              priority,
+              priorityReason,
+            },
+          }),
+        (err) =>
+          err.statusCode === 400 &&
+          err.message === "Vui lòng nhập lý do khi gán mức ưu tiên cao hoặc khẩn cấp",
+      );
+    }
+  }
+  assert.equal(state.createCalls.length, 0);
+});
+
+test("UT-W11 DEF-01/WL-BR-02: createEntry (staff) với priority normal không cần priorityReason và chuẩn hóa khoảng trắng về null", async () => {
+  await waitingListService.createEntry({
+    user: { id: 2, role: "staff" },
+    body: {
+      patientId: 10,
+      specializationId: 1,
+      priority: "normal",
+      priorityReason: "   ",
+    },
+  });
+
+  assert.equal(state.createCalls.length, 1);
+  assert.equal(state.createCalls[0].priority, "normal");
+  assert.equal(state.createCalls[0].priorityReason, null);
+  assert.equal(state.createCalls[0].priorityUpdatedBy, null);
+});
+
+test("UT-W12 DEF-01/WL-BR-02/US-04: updatePriority bắt buộc priorityReason cho high/urgent, giữ thứ tự 404/409 và cho phép normal không lý do", async () => {
+  state.entryById = null;
+  await assert.rejects(
+    () => waitingListService.updatePriority({ entryId: 1, user: { id: 2 }, body: { priority: "urgent" } }),
+    (err) => err.statusCode === 404,
+  );
+
+  state.entryById = { id: 1, status: "cancelled" };
+  await assert.rejects(
+    () => waitingListService.updatePriority({ entryId: 1, user: { id: 2 }, body: { priority: "high" } }),
+    (err) => err.statusCode === 409,
+  );
+
+  state.entryById = { id: 1, status: "waiting" };
+  for (const priority of ["high", "urgent"]) {
+    for (const priorityReason of [undefined, null, "   "]) {
+      await assert.rejects(
+        () =>
+          waitingListService.updatePriority({
+            entryId: 1,
+            user: { id: 2 },
+            body: { priority, priorityReason },
+          }),
+        (err) =>
+          err.statusCode === 400 &&
+          err.message === "Vui lòng nhập lý do khi gán mức ưu tiên cao hoặc khẩn cấp",
+      );
+    }
+  }
+  assert.equal(state.updatePriorityCalls.length, 0);
+
+  state.updatedPriority = { id: 1, priority: "normal", priorityReason: null };
+  const res = await waitingListService.updatePriority({
+    entryId: 1,
+    user: { id: 2 },
+    body: { priority: "normal" },
+  });
+  assert.equal(res.priority, "normal");
+  assert.deepEqual(state.updatePriorityCalls[0], {
+    id: 1,
+    payload: { priority: "normal", priorityReason: null, updatedBy: 2 },
+  });
+});
