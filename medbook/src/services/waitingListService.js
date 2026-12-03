@@ -11,6 +11,19 @@ const VALID_TYPES = new Set(["in_person", "online"]);
 const VALID_PRIORITIES = new Set(["urgent", "high", "normal"]);
 const VALID_STATUSES = new Set(["waiting", "offered", "fulfilled", "cancelled"]);
 const CLOSED_ENTRY_STATUSES = new Set(["fulfilled", "cancelled"]);
+const REASON_REQUIRED_PRIORITIES = new Set(["high", "urgent"]);
+
+function normalizePriorityReason(value) {
+  if (value === undefined || value === null) return null;
+  const trimmed = String(value).trim();
+  return trimmed || null;
+}
+
+function assertPriorityReasonRequired(priority, priorityReason) {
+  if (REASON_REQUIRED_PRIORITIES.has(priority) && !priorityReason) {
+    throw httpError(400, "Vui lòng nhập lý do khi gán mức ưu tiên cao hoặc khẩn cấp");
+  }
+}
 
 function isValidDateString(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -92,10 +105,8 @@ async function createEntry({ user, body = {} }) {
       }
       priority = body.priority;
     }
-    if (body.priorityReason !== undefined && body.priorityReason !== null) {
-      const trimmed = String(body.priorityReason).trim();
-      priorityReason = trimmed || null;
-    }
+    priorityReason = normalizePriorityReason(body.priorityReason);
+    assertPriorityReasonRequired(priority, priorityReason);
     if (priority !== "normal" || priorityReason !== null) {
       priorityUpdatedBy = user.id;
     }
@@ -181,10 +192,7 @@ async function updatePriority({ entryId, user, body = {} }) {
     throw httpError(400, "Mức ưu tiên không hợp lệ");
   }
 
-  const priorityReason =
-    body.priorityReason !== undefined && body.priorityReason !== null
-      ? String(body.priorityReason).trim() || null
-      : null;
+  const priorityReason = normalizePriorityReason(body.priorityReason);
 
   const existing = await waitingListRepository.findById(id);
   if (!existing) {
@@ -193,6 +201,7 @@ async function updatePriority({ entryId, user, body = {} }) {
   if (CLOSED_ENTRY_STATUSES.has(existing.status)) {
     throw httpError(409, "Yêu cầu chờ đã kết thúc, không thể thay đổi mức ưu tiên");
   }
+  assertPriorityReasonRequired(priority, priorityReason);
 
   const updated = await waitingListRepository.updatePriority(id, {
     priority,

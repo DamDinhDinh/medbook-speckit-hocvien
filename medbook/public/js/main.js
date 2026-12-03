@@ -58,16 +58,21 @@ function toggleTheme() {
 const POLL_INTERVAL_MS = 15000;
 let pollTimer = null;
 
-export function stopPolling() {
+function clearPollTimer() {
   if (pollTimer) {
     window.clearInterval(pollTimer);
     pollTimer = null;
   }
+}
+
+export function stopPolling() {
+  clearPollTimer();
   stopOfferCountdown();
 }
 
 export function startPolling() {
-  stopPolling();
+  // Chỉ reset pollTimer để không xóa offerCountdownTimer vừa được loadAll() khởi tạo.
+  clearPollTimer();
   if (!state.user) return;
 
   pollTimer = window.setInterval(async () => {
