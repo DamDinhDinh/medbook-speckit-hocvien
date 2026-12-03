@@ -3,9 +3,12 @@ import { api, el, escapeHtml, toast, updateMetric } from "../api.js";
 import {
   appointmentChip,
   empty,
+  formatDateRange,
   monogram,
   onClick,
+  priorityChip,
   renderRail,
+  waitlistStatusChip,
 } from "../ui.js";
 
 export async function loadSpecializations() {
@@ -168,30 +171,6 @@ function formatRemaining(ms) {
   return `${mins}:${secs}`;
 }
 
-function priorityChip(priority) {
-  const cls =
-    priority === "urgent"
-      ? "chip--urgent"
-      : priority === "high"
-        ? "chip--high"
-        : "chip--normal";
-  return `<span class="chip ${cls}">${escapeHtml(labels[priority] || priority)}</span>`;
-}
-
-function waitlistStatusChip(status) {
-  if (status === "fulfilled") return '<span class="chip chip--done">Đã nhận lịch</span>';
-  if (status === "cancelled") return '<span class="chip chip--off">Đã hủy</span>';
-  if (status === "offered") return '<span class="chip chip--pending">Đang có đề xuất</span>';
-  return '<span class="chip chip--open">Đang chờ</span>';
-}
-
-function formatDateRange(from, to) {
-  if (from && to) return `${from} → ${to}`;
-  if (from) return `Từ ${from}`;
-  if (to) return `Đến ${to}`;
-  return "Mọi ngày";
-}
-
 export function renderWaitlistOptions() {
   const specSelect = el("wlSpecialization");
   if (specSelect) {
@@ -216,7 +195,7 @@ export function renderWaitlistOptions() {
 
 export async function createWaitingListEntry(event) {
   event.preventDefault();
-  if (state.user.role !== "patient") return;
+  if (state.user?.role !== "patient") return;
 
   const specializationId = Number(el("wlSpecialization").value);
   const doctorVal = el("wlDoctor").value;
@@ -241,9 +220,11 @@ export async function createWaitingListEntry(event) {
 }
 
 export async function loadMyWaitingList() {
-  if (state.user.role !== "patient") return;
+  if (state.user?.role !== "patient") return;
+  const userId = state.user.id;
 
   const entries = await api("/api/my-waiting-list");
+  if (state.user?.id !== userId || state.user?.role !== "patient") return;
   const list = el("myWaitlist");
 
   list.innerHTML = entries.length
@@ -282,6 +263,7 @@ export async function loadMyWaitingList() {
 }
 
 export async function cancelWaitingListEntry(id) {
+  if (state.user?.role !== "patient") return;
   await api(`/api/waiting-list/${id}/cancel`, { method: "POST", body: "{}" });
   toast("Đã hủy yêu cầu chờ");
   await Promise.all([loadMyWaitingList(), loadMyOffers()]);
@@ -294,27 +276,35 @@ function updateOfferCountdowns(container) {
     return;
   }
 
+  let activeCount = 0;
   nodes.forEach((card) => {
     const expiresAtMs = new Date(card.dataset.expiresAt).getTime();
     const remaining = expiresAtMs - Date.now();
     const timerEl = card.querySelector(".offer-countdown");
-    if (remaining <= 0) {
+    if (Number.isNaN(expiresAtMs) || remaining <= 0) {
       if (timerEl) timerEl.textContent = "Đã hết hạn";
       card.classList.add("is-expired");
       card.querySelectorAll("button[data-accept-offer], button[data-decline-offer]").forEach((btn) => {
         btn.disabled = true;
       });
-    } else if (timerEl) {
-      timerEl.textContent = `Còn ${formatRemaining(remaining)}`;
+    } else {
+      activeCount += 1;
+      if (timerEl) timerEl.textContent = `Còn ${formatRemaining(remaining)}`;
     }
   });
+
+  if (activeCount === 0) {
+    stopOfferCountdown();
+  }
 }
 
 export async function loadMyOffers() {
-  if (state.user.role !== "patient") return;
+  if (state.user?.role !== "patient") return;
+  const userId = state.user.id;
 
   stopOfferCountdown();
   const offers = await api("/api/my-offers?status=pending");
+  if (state.user?.id !== userId || state.user?.role !== "patient") return;
   const pendingOffers = offers.filter((offer) => offer.status === "pending");
   const list = el("patientOffers");
 
@@ -355,21 +345,25 @@ export async function loadMyOffers() {
 }
 
 export async function acceptOffer(id) {
+  if (state.user?.role !== "patient") return;
   await api(`/api/offers/${id}/accept`, { method: "POST", body: "{}" });
   toast("Đã chấp nhận đề xuất và đặt lịch thành công");
   window.dispatchEvent(new CustomEvent("medbook:reload"));
 }
 
 export async function declineOffer(id) {
+  if (state.user?.role !== "patient") return;
   await api(`/api/offers/${id}/decline`, { method: "POST", body: "{}" });
   toast("Đã từ chối đề xuất");
-  await Promise.all([loadMyOffers(), loadMyWaitingList()]);
+  await Promise.all([loadMyOffers(), loadMyWaitingList(), loadPatientNotifications()]);
 }
 
 export async function loadPatientNotifications() {
-  if (state.user.role !== "patient") return;
+  if (state.user?.role !== "patient") return;
+  const userId = state.user.id;
 
   const notifications = await api("/api/notifications");
+  if (state.user?.id !== userId || state.user?.role !== "patient") return;
   const unread = notifications.filter((item) => !item.isRead).length;
   const badge = el("patientUnreadBadge");
   if (badge) {
@@ -405,6 +399,7 @@ export async function loadPatientNotifications() {
 }
 
 export async function markPatientNotificationRead(id) {
+  if (state.user?.role !== "patient") return;
   await api(`/api/notifications/${id}/read`, { method: "POST", body: "{}" });
   await loadPatientNotifications();
 }

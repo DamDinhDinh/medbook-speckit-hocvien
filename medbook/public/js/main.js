@@ -58,7 +58,7 @@ function toggleTheme() {
 const POLL_INTERVAL_MS = 15000;
 let pollTimer = null;
 
-function stopPolling() {
+export function stopPolling() {
   if (pollTimer) {
     window.clearInterval(pollTimer);
     pollTimer = null;
@@ -66,7 +66,7 @@ function stopPolling() {
   stopOfferCountdown();
 }
 
-function startPolling() {
+export function startPolling() {
   stopPolling();
   if (!state.user) return;
 
@@ -135,7 +135,7 @@ function renderUserShell() {
   renderNav();
 }
 
-async function loadAll() {
+export async function loadAll() {
   el("apiStatus").textContent = "Đang đồng bộ";
   if (state.user.role === "patient") {
     await Promise.all([
@@ -157,11 +157,13 @@ async function loadAll() {
   el("apiStatus").textContent = "Đã kết nối";
 }
 
-async function loadAfterLogin() {
+export async function loadAfterLogin() {
   renderUserShell();
   if (state.user.role === "patient") {
     el("slotList").innerHTML = emptyState("Chọn một bác sĩ để xem khung giờ còn trống.");
   }
+  if (el("specializationFilter")) el("specializationFilter").value = "";
+  if (el("doctorSearch")) el("doctorSearch").value = "";
   await loadSpecializations();
   await loadDoctors();
   renderSlotDoctorOptions();
@@ -237,4 +239,6 @@ async function boot() {
   }
 }
 
-boot();
+if (!globalThis.__MEDBOOK_SKIP_BOOT__) {
+  boot();
+}

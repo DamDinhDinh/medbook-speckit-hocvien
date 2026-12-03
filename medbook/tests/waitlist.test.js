@@ -844,7 +844,7 @@ test("IT-31 T15/WL-BR-11/AC-02.3: sweepExpiredOffers đụng acceptOffer và dec
   await pool.query("update waiting_list_entries set status = 'offered' where id = $1", [e3]);
 
   await withHttpServer(async (baseUrl) => {
-    const [acceptRes, declineRes] = await Promise.all([
+    const [acceptRes, declineRes, sweepRes] = await Promise.all([
       fetch(`${baseUrl}/api/offers/${expiredOffer1}/accept`, {
         method: "POST",
         headers: { "x-demo-user-id": "1" },
@@ -858,6 +858,13 @@ test("IT-31 T15/WL-BR-11/AC-02.3: sweepExpiredOffers đụng acceptOffer và dec
 
     assert.equal(acceptRes.status, 409);
     assert.equal([200, 409].includes(declineRes.status), true);
+    assert.ok(sweepRes && typeof sweepRes.expiredCount === "number" && sweepRes.expiredCount >= 1);
+
+    const { rows: offer2Rows } = await pool.query(
+      "select status from appointment_offers where id = $1",
+      [expiredOffer2],
+    );
+    assert.equal(offer2Rows[0].status, declineRes.status === 200 ? "declined" : "expired");
 
     const { rows: pending1 } = await pool.query(
       "select id from appointment_offers where slot_id = $1 and status = 'pending'",

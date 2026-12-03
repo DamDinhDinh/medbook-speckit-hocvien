@@ -212,28 +212,36 @@ let savedGlobals;
 let stateModule;
 let patientModule;
 let staffModule;
+let mainModule;
 
 test.before(async () => {
   savedGlobals = {
     document: globalThis.document,
     window: globalThis.window,
     fetch: globalThis.fetch,
+    localStorage: globalThis.localStorage,
   };
   const h = createDomHarness();
   globalThis.document = h.documentMock;
   globalThis.window = h.windowMock;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.__MEDBOOK_SKIP_BOOT__ = true;
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ data: [] }) });
 
   stateModule = await import("../public/js/state.js");
   patientModule = await import("../public/js/views/patient.js");
   staffModule = await import("../public/js/views/staff.js");
+  mainModule = await import("../public/js/main.js");
 });
 
 test.after(() => {
+  mainModule?.stopPolling();
   patientModule?.stopOfferCountdown();
   globalThis.document = savedGlobals.document;
   globalThis.window = savedGlobals.window;
   globalThis.fetch = savedGlobals.fetch;
+  globalThis.localStorage = savedGlobals.localStorage;
+  delete globalThis.__MEDBOOK_SKIP_BOOT__;
 });
 
 function setupTestContext(routes = {}) {
@@ -540,6 +548,7 @@ test("UT-P8 T13/AC-02.1/AC-02.2: acceptOffer phát medbook:reload; declineOffer 
     "POST /api/offers/32/decline": { status: 200, data: { id: 32, status: "declined" } },
     "GET /api/my-offers?status=pending": { data: [] },
     "GET /api/my-waiting-list": { data: [] },
+    "GET /api/notifications": { data: [] },
   });
   stateModule.state.user = { id: 1, role: "patient" };
 
@@ -552,6 +561,7 @@ test("UT-P8 T13/AC-02.1/AC-02.2: acceptOffer phát medbook:reload; declineOffer 
   assert.equal(harness.ensureElement("toast").textContent, "Đã từ chối đề xuất");
   assert.ok(requests.some((r) => r.path === "/api/my-offers?status=pending"));
   assert.ok(requests.some((r) => r.path === "/api/my-waiting-list"));
+  assert.ok(requests.some((r) => r.path === "/api/notifications"));
 });
 
 test("UT-P9 T13/WL-BR-13/US-05: loadPatientNotifications cập nhật badge chưa đọc và đánh dấu đã đọc", async () => {
@@ -838,4 +848,148 @@ test("UT-ST7 T14/WL-BR-13/US-05: loadStaffNotifications cập nhật badge chưa
   assert.equal(read, true);
   assert.equal(badge.textContent, "0");
   assert.equal(badge.classList.contains("hidden"), true);
+});
+
+test("UT-P10 T13: loadMyOffers bỏ qua khi logout giữa request và tự dừng timer khi offer hết hạn qua tick", async () => {
+  const { harness } = setupTestContext({
+    "GET /api/my-offers?status=pending": async () => {
+      stateModule.state.user = null;
+      return {
+        data: [
+          {
+            id: 71,
+            status: "pending",
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+            doctorName: "BS. An",
+            specialization: "Tim mạch",
+            date: "2026-12-10",
+            startTime: "09:00",
+            endTime: "09:30",
+            room: "P101",
+            preferredType: "in_person",
+          },
+        ],
+      };
+    },
+  });
+  stateModule.state.user = { id: 1, role: "patient" };
+  harness.ensureElement("patientOffers").innerHTML = "OLD";
+
+  await patientModule.loadMyOffers();
+  assert.equal(harness.ensureElement("patientOffers").innerHTML, "OLD");
+  assert.equal(harness.intervals.length, 0);
+
+  // Tick expiration stops interval automatically
+  const soonIso = new Date(Date.now() + 1500).toISOString();
+  const ctx2 = setupTestContext({
+    "GET /api/my-offers?status=pending": {
+      data: [
+        {
+          id: 72,
+          status: "pending",
+          expiresAt: soonIso,
+          doctorName: "BS. An",
+          specialization: "Tim mạch",
+          date: "2026-12-10",
+          startTime: "09:00",
+          endTime: "09:30",
+          room: "P101",
+          preferredType: "in_person",
+        },
+      ],
+    },
+  });
+  stateModule.state.user = { id: 1, role: "patient" };
+  await patientModule.loadMyOffers();
+  assert.equal(ctx2.harness.intervals.length, 1);
+
+  const card = ctx2.harness.ensureElement("patientOffers").querySelector("[data-expires-at]");
+  card.dataset.expiresAt = new Date(Date.now() - 1000).toISOString();
+  ctx2.harness.intervals[0].fn();
+  assert.equal(card.querySelector(".offer-countdown").textContent, "Đã hết hạn");
+  assert.deepEqual(ctx2.harness.clearedIntervals, [ctx2.harness.intervals[0].id]);
+});
+
+test("UT-ST8 T14: staff.js thoát XSS ở danh sách chờ/thông báo và ẩn hiện ô lý do khác khi đổi select", async () => {
+  const { harness } = setupTestContext({
+    "GET /api/waiting-list": {
+      data: [
+        {
+          id: 91,
+          patientName: "A <script>alert(1)</script>",
+          specialization: "Tim mạch",
+          doctorName: null,
+          preferredType: "in_person",
+          desiredDateFrom: null,
+          desiredDateTo: null,
+          priority: "high",
+          priorityReason: "Lý do <img onerror=alert(1)>",
+          status: "waiting",
+        },
+      ],
+    },
+    "GET /api/notifications": {
+      data: [
+        {
+          id: 92,
+          title: "<b>Tiêu đề</b>",
+          message: "<script>bad()</script>",
+          isRead: false,
+          createdAt: "2026-12-03T08:00:00.000Z",
+        },
+      ],
+    },
+  });
+  stateModule.state.user = { id: 2, role: "staff" };
+
+  await staffModule.loadStaffWaitingList();
+  const wlList = harness.ensureElement("staffWaitlist");
+  assert.ok(!wlList.innerHTML.includes("<script>"));
+  assert.ok(wlList.innerHTML.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+
+  const reasonSelect = wlList.querySelector('[data-wl-reason-select="91"]');
+  const customInput = wlList.querySelector('[data-wl-reason-custom="91"]');
+  reasonSelect.value = "__other__";
+  await reasonSelect.trigger("change");
+  assert.equal(customInput.classList.contains("hidden"), false);
+
+  reasonSelect.value = "";
+  await reasonSelect.trigger("change");
+  assert.equal(customInput.classList.contains("hidden"), true);
+
+  await staffModule.loadStaffNotifications();
+  const notifHtml = harness.ensureElement("staffNotifications").innerHTML;
+  assert.ok(!notifHtml.includes("<script>"));
+  assert.ok(notifHtml.includes("&lt;b&gt;Tiêu đề&lt;/b&gt;"));
+});
+
+test("UT-M1 T13/T14/WL-BR-13: main.js startPolling/stopPolling quản lý timer 15000ms và loadAfterLogin reset bộ lọc bác sĩ", async () => {
+  const { harness, requests } = setupTestContext({
+    "GET /api/specializations": { data: [{ id: 1, name: "Tim mạch" }] },
+    "GET /api/doctors?": { data: [{ id: 10, name: "BS. An", specialization: "Tim mạch", room: "A1", availableSlots: 1 }] },
+    "GET /api/my-appointments": { data: [] },
+    "GET /api/my-waiting-list": { data: [] },
+    "GET /api/my-offers?status=pending": { data: [] },
+    "GET /api/notifications": { data: [] },
+  });
+  stateModule.state.user = { id: 1, name: "An", email: "an@demo", role: "patient" };
+  harness.ensureElement("specializationFilter").value = "99";
+  harness.ensureElement("doctorSearch").value = "Lọc cũ";
+
+  await mainModule.loadAfterLogin();
+
+  assert.equal(harness.ensureElement("specializationFilter").value, "");
+  assert.equal(harness.ensureElement("doctorSearch").value, "");
+  assert.ok(requests.some((r) => r.path === "/api/doctors?"));
+  assert.equal(harness.intervals.length, 1);
+  assert.equal(harness.intervals[0].ms, 15000);
+
+  const countBeforePoll = requests.length;
+  await harness.intervals[0].fn();
+  const polledPaths = requests.slice(countBeforePoll).map((r) => r.path);
+  assert.ok(polledPaths.includes("/api/my-offers?status=pending"));
+  assert.ok(polledPaths.includes("/api/notifications"));
+
+  mainModule.stopPolling();
+  assert.ok(harness.clearedIntervals.includes(harness.intervals[0].id));
 });

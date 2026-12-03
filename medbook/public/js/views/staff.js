@@ -1,6 +1,15 @@
 import { state, labels } from "../state.js";
 import { api, el, escapeHtml, toast, updateMetric } from "../api.js";
-import { appointmentChip, empty, onClick, renderRail, slotChip } from "../ui.js";
+import {
+  appointmentChip,
+  empty,
+  formatDateRange,
+  onClick,
+  priorityChip,
+  renderRail,
+  slotChip,
+  waitlistStatusChip,
+} from "../ui.js";
 
 export function renderSlotDoctorOptions() {
   el("slotDoctor").innerHTML = state.doctors.length
@@ -142,36 +151,12 @@ const PRIORITY_REASONS = [
   "Bệnh nhân ở xa / đi lại khó khăn",
 ];
 
-function priorityChip(priority) {
-  const cls =
-    priority === "urgent"
-      ? "chip--urgent"
-      : priority === "high"
-        ? "chip--high"
-        : "chip--normal";
-  return `<span class="chip ${cls}">${escapeHtml(labels[priority] || priority)}</span>`;
-}
-
-function waitlistStatusChip(status) {
-  if (status === "fulfilled") return '<span class="chip chip--done">Đã nhận lịch</span>';
-  if (status === "cancelled") return '<span class="chip chip--off">Đã hủy</span>';
-  if (status === "offered") return '<span class="chip chip--pending">Đang có đề xuất</span>';
-  return '<span class="chip chip--open">Đang chờ</span>';
-}
-
 function offerStatusChip(status) {
   if (status === "accepted") return '<span class="chip chip--done">Đã chấp nhận</span>';
   if (status === "declined" || status === "expired" || status === "revoked") {
     return `<span class="chip chip--off">${escapeHtml(labels[status] || status)}</span>`;
   }
   return '<span class="chip chip--pending">Chờ phản hồi</span>';
-}
-
-function formatDateRange(from, to) {
-  if (from && to) return `${from} → ${to}`;
-  if (from) return `Từ ${from}`;
-  if (to) return `Đến ${to}`;
-  return "Mọi ngày";
 }
 
 function reasonOptionsHtml(selected = "") {
@@ -248,7 +233,7 @@ export function renderStaffWaitlistOptions() {
 
 export async function createStaffWaitingListEntry(event) {
   event.preventDefault();
-  if (state.user.role !== "staff") return;
+  if (state.user?.role !== "staff") return;
 
   const priority = el("staffWlCreatePriority").value;
   const priorityReason = resolvePriorityReason(
@@ -282,7 +267,8 @@ export async function createStaffWaitingListEntry(event) {
 }
 
 export async function loadStaffWaitingList() {
-  if (state.user.role !== "staff") return;
+  if (state.user?.role !== "staff") return;
+  const userId = state.user.id;
 
   const params = new URLSearchParams();
   if (el("staffWlSpecialization")?.value) {
@@ -294,6 +280,7 @@ export async function loadStaffWaitingList() {
 
   const query = params.toString();
   const entries = await api(`/api/waiting-list${query ? `?${query}` : ""}`);
+  if (state.user?.id !== userId || state.user?.role !== "staff") return;
   const list = el("staffWaitlist");
 
   list.innerHTML = entries.length
@@ -379,6 +366,7 @@ export async function loadStaffWaitingList() {
 }
 
 export async function updateWaitingListPriority(id, container) {
+  if (state.user?.role !== "staff") return;
   const priority = container.querySelector(`[data-wl-priority="${id}"]`).value;
   const reasonSelect = container.querySelector(`[data-wl-reason-select="${id}"]`).value;
   const reasonCustom = container.querySelector(`[data-wl-reason-custom="${id}"]`).value;
@@ -394,16 +382,19 @@ export async function updateWaitingListPriority(id, container) {
 }
 
 export async function cancelStaffWaitingListEntry(id) {
+  if (state.user?.role !== "staff") return;
   await api(`/api/waiting-list/${id}/cancel`, { method: "POST", body: "{}" });
   toast("Đã hủy yêu cầu chờ");
   await Promise.all([loadStaffWaitingList(), loadStaffOffers()]);
 }
 
 export async function loadStaffOffers() {
-  if (state.user.role !== "staff") return;
+  if (state.user?.role !== "staff") return;
+  const userId = state.user.id;
 
   const status = el("staffOfferStatus")?.value || "";
   const offers = await api(`/api/offers${status ? `?status=${encodeURIComponent(status)}` : ""}`);
+  if (state.user?.id !== userId || state.user?.role !== "staff") return;
   const list = el("staffOffers");
 
   list.innerHTML = offers.length
@@ -433,9 +424,11 @@ export async function loadStaffOffers() {
 }
 
 export async function loadStaffNotifications() {
-  if (state.user.role !== "staff") return;
+  if (state.user?.role !== "staff") return;
+  const userId = state.user.id;
 
   const notifications = await api("/api/notifications");
+  if (state.user?.id !== userId || state.user?.role !== "staff") return;
   const unread = notifications.filter((item) => !item.isRead).length;
   const badge = el("staffUnreadBadge");
   if (badge) {
@@ -471,6 +464,7 @@ export async function loadStaffNotifications() {
 }
 
 export async function markStaffNotificationRead(id) {
+  if (state.user?.role !== "staff") return;
   await api(`/api/notifications/${id}/read`, { method: "POST", body: "{}" });
   await loadStaffNotifications();
 }
