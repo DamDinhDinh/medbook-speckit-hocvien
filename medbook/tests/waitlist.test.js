@@ -464,3 +464,321 @@ test("IT-22 T06/AC-03.2-03.4: slot sát giờ bỏ qua, slot hết ứng viên g
   );
   assert.equal(rows[0].event_type, "waitlist_empty");
 });
+
+// ---- T07–T12: Integration tests Lượt 2 trên PostgreSQL thật ----
+
+async function withHttpServer(fn) {
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, () => resolve(s));
+  });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    await fn(baseUrl);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+test("IT-23 T07/WL-BR-06/AC-03.1: slot có offer pending còn hạn bị ẩn khỏi danh sách công khai và chặn đặt trực tiếp (409)", async () => {
+  const slotId = await addSlot({ doctorId: 1, day: 5, start: "10:00", end: "10:30" });
+  const entryId = await addEntry({ patientId: 1, specializationId: 1, doctorId: 1 });
+  await addOffer({ slotId, entryId, patientId: 1, status: "pending", expiresInMinutes: 15 });
+
+  await withHttpServer(async (baseUrl) => {
+    const resAll = await fetch(`${baseUrl}/api/slots/available`, {
+      headers: { "x-demo-user-id": "1" },
+    });
+    assert.equal(resAll.status, 200);
+    const bodyAll = await resAll.json();
+    assert.equal(bodyAll.data.some((s) => s.id === slotId), false);
+
+    const resDoc = await fetch(`${baseUrl}/api/doctors/1/slots`, {
+      headers: { "x-demo-user-id": "1" },
+    });
+    assert.equal(resDoc.status, 200);
+    const bodyDoc = await resDoc.json();
+    assert.equal(bodyDoc.data.some((s) => s.id === slotId), false);
+
+    const bookRes = await fetch(`${baseUrl}/api/appointments`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-demo-user-id": "3" }, // patient 2
+      body: JSON.stringify({ slotId, type: "in_person" }),
+    });
+    assert.equal(bookRes.status, 409);
+  });
+});
+
+test("IT-24 T08/AC-03.1/AC-03.5/WL-BR-03: hủy lịch kích hoạt offer, staff chặn slot thu hồi offer, mở lại slot phát hành tiếp", async () => {
+  const slotId = await addSlot({ doctorId: 1, day: 5, start: "11:00", end: "11:30" });
+  await addEntry({ patientId: 2, specializationId: 1, doctorId: 1 });
+
+  await withHttpServer(async (baseUrl) => {
+    // Bệnh nhân 1 đặt lịch trước, sau đó hủy -> tự tạo offer cho bệnh nhân 2
+    const bookRes = await fetch(`${baseUrl}/api/appointments`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-demo-user-id": "1" },
+      body: JSON.stringify({ slotId, type: "in_person" }),
+    });
+    assert.equal(bookRes.status, 201);
+    const appt = (await bookRes.json()).data;
+
+    const cancelRes = await fetch(`${baseUrl}/api/appointments/${appt.id}/cancel`, {
+      method: "POST",
+      headers: { "x-demo-user-id": "1" },
+    });
+    assert.equal(cancelRes.status, 200);
+
+    const { rows: offers1 } = await pool.query(
+      "select id, patient_id, status from appointment_offers where slot_id = $1",
+      [slotId],
+    );
+    assert.equal(offers1.length, 1);
+    assert.equal(offers1[0].patient_id, 2);
+    assert.equal(offers1[0].status, "pending");
+
+    // Staff chặn slot (available -> booked) -> thu hồi offer sang revoked, entry về waiting, gửi offer_revoked
+    const blockRes = await fetch(`${baseUrl}/api/slots/${slotId}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", "x-demo-user-id": String(STAFF) },
+      body: JSON.stringify({ status: "booked" }),
+    });
+    assert.equal(blockRes.status, 200);
+
+    const { rows: offersAfterBlock } = await pool.query(
+      "select status from appointment_offers where id = $1",
+      [offers1[0].id],
+    );
+    assert.equal(offersAfterBlock[0].status, "revoked");
+
+    const { rows: entriesAfterBlock } = await pool.query(
+      "select status from waiting_list_entries where patient_id = 2 and specialization_id = 1",
+    );
+    assert.equal(entriesAfterBlock[0].status, "waiting");
+
+    const { rows: revokedNotif } = await pool.query(
+      "select event_type from notifications where user_id = 3 and event_type = 'offer_revoked'",
+    );
+    assert.equal(revokedNotif.length, 1);
+
+    // Staff mở lại slot (booked -> available) -> phát hành offer mới (vì revoked không chặn mời lại)
+    const reopenRes = await fetch(`${baseUrl}/api/slots/${slotId}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", "x-demo-user-id": String(STAFF) },
+      body: JSON.stringify({ status: "available" }),
+    });
+    assert.equal(reopenRes.status, 200);
+
+    const { rows: pendingAgain } = await pool.query(
+      "select id from appointment_offers where slot_id = $1 and status = 'pending'",
+      [slotId],
+    );
+    assert.equal(pendingAgain.length, 1);
+  });
+});
+
+test("IT-25 T09/AC-02.1/AC-02.4/WL-BR-10: acceptOffer thành công và xử lý xung đột lịch cá nhân chuyển tiếp ứng viên kế", async () => {
+  const slotOk = await addSlot({ doctorId: 1, day: 5, start: "13:00", end: "13:30" });
+  const entry1 = await addEntry({ patientId: 1, specializationId: 1, preferredType: "online" });
+  const offerOkId = await addOffer({ slotId: slotOk, entryId: entry1, patientId: 1 });
+  await pool.query("update waiting_list_entries set status = 'offered' where id = $1", [entry1]);
+
+  // Chuẩn bị kịch bản xung đột giờ cho patient 2 trên slotConflict
+  const slotConflict = await addSlot({ doctorId: 1, day: 6, start: "14:00", end: "14:30" });
+  const slotOtherSameTime = await addSlot({ doctorId: 2, day: 6, start: "14:00", end: "14:30" });
+  await addAppointment({ patientId: 2, slotId: slotOtherSameTime, status: "booked" });
+  const entry2 = await addEntry({ patientId: 2, specializationId: 1, priority: "high" });
+  const entry3 = await addEntry({ patientId: 3, specializationId: 1, priority: "normal" });
+  const offerConflictId = await addOffer({ slotId: slotConflict, entryId: entry2, patientId: 2 });
+  await pool.query("update waiting_list_entries set status = 'offered' where id = $1", [entry2]);
+
+  await withHttpServer(async (baseUrl) => {
+    // 1. Chấp nhận thành công
+    const resOk = await fetch(`${baseUrl}/api/offers/${offerOkId}/accept`, {
+      method: "POST",
+      headers: { "x-demo-user-id": "1" },
+    });
+    assert.equal(resOk.status, 200);
+    const bodyOk = await resOk.json();
+    assert.equal(bodyOk.data.offer.status, "accepted");
+    assert.equal(bodyOk.data.appointment.type, "online");
+
+    const { rows: slotRow } = await pool.query("select status from slots where id = $1", [slotOk]);
+    assert.equal(slotRow[0].status, "booked");
+    const { rows: entryRow } = await pool.query("select status from waiting_list_entries where id = $1", [entry1]);
+    assert.equal(entryRow[0].status, "fulfilled");
+
+    // 2. Xung đột lịch cá nhân -> 409, offer declined, entry2 waiting, entry3 nhận offer mới
+    const resConflict = await fetch(`${baseUrl}/api/offers/${offerConflictId}/accept`, {
+      method: "POST",
+      headers: { "x-demo-user-id": "3" }, // user 3 = patient 2
+    });
+    assert.equal(resConflict.status, 409);
+
+    const { rows: declinedRow } = await pool.query(
+      "select status from appointment_offers where id = $1",
+      [offerConflictId],
+    );
+    assert.equal(declinedRow[0].status, "declined");
+
+    const { rows: e2Row } = await pool.query("select status from waiting_list_entries where id = $1", [entry2]);
+    assert.equal(e2Row[0].status, "waiting");
+
+    const { rows: nextOffer } = await pool.query(
+      "select patient_id, status from appointment_offers where slot_id = $1 and status = 'pending'",
+      [slotConflict],
+    );
+    assert.equal(nextOffer.length, 1);
+    assert.equal(nextOffer[0].patient_id, 3);
+    assert.equal((await pool.query("select status from waiting_list_entries where id = $1", [entry3])).rows[0].status, "offered");
+  });
+});
+
+test("IT-26 T09/WL-BR-11/AC-02.5: hai request acceptOffer đồng thời chỉ có đúng 1 thành công (200) và 1 thất bại (409)", async () => {
+  const slotId = await addSlot({ doctorId: 1, day: 5, start: "15:00", end: "15:30" });
+  const entryId = await addEntry({ patientId: 1, specializationId: 1 });
+  const offerId = await addOffer({ slotId, entryId, patientId: 1 });
+  await pool.query("update waiting_list_entries set status = 'offered' where id = $1", [entryId]);
+
+  await withHttpServer(async (baseUrl) => {
+    const [r1, r2] = await Promise.all([
+      fetch(`${baseUrl}/api/offers/${offerId}/accept`, {
+        method: "POST",
+        headers: { "x-demo-user-id": "1" },
+      }),
+      fetch(`${baseUrl}/api/offers/${offerId}/accept`, {
+        method: "POST",
+        headers: { "x-demo-user-id": "1" },
+      }),
+    ]);
+
+    const statuses = [r1.status, r2.status].sort((a, b) => a - b);
+    assert.deepEqual(statuses, [200, 409]);
+
+    const { rows: appts } = await pool.query(
+      "select id from appointments where slot_id = $1 and status <> 'cancelled'",
+      [slotId],
+    );
+    assert.equal(appts.length, 1);
+  });
+});
+
+test("IT-27 T10/AC-02.2/AC-03.3: declineOffer chuyển ứng viên kế tiếp; hủy entry offered chuyển tiếp hoặc mở lại slot khi hết ứng viên", async () => {
+  const slotId = await addSlot({ doctorId: 1, day: 5, start: "16:00", end: "16:30" });
+  const e1 = await addEntry({ patientId: 1, specializationId: 1, priority: "urgent" });
+  const e2 = await addEntry({ patientId: 2, specializationId: 1, priority: "normal" });
+  const offer1Id = await addOffer({ slotId, entryId: e1, patientId: 1 });
+  await pool.query("update waiting_list_entries set status = 'offered' where id = $1", [e1]);
+
+  await withHttpServer(async (baseUrl) => {
+    // Patient 1 từ chối -> patient 2 nhận offer
+    const decRes = await fetch(`${baseUrl}/api/offers/${offer1Id}/decline`, {
+      method: "POST",
+      headers: { "x-demo-user-id": "1" },
+    });
+    assert.equal(decRes.status, 200);
+
+    const { rows: e2After } = await pool.query("select status from waiting_list_entries where id = $1", [e2]);
+    assert.equal(e2After[0].status, "offered");
+
+    // Patient 2 hủy entry đang offered -> hết ứng viên -> slot mở lại công khai & staff nhận waitlist_no_candidate
+    const cancelWlRes = await fetch(`${baseUrl}/api/waiting-list/${e2}/cancel`, {
+      method: "POST",
+      headers: { "x-demo-user-id": "3" },
+    });
+    assert.equal(cancelWlRes.status, 200);
+
+    const availRes = await fetch(`${baseUrl}/api/slots/available`, {
+      headers: { "x-demo-user-id": "1" },
+    });
+    assert.equal(availRes.status, 200);
+    const availBody = await availRes.json();
+    assert.equal(availBody.data.some((s) => s.id === slotId), true);
+
+    const { rows: staffNotif } = await pool.query(
+      "select event_type from notifications where user_id = $1 and event_type = 'waitlist_no_candidate'",
+      [STAFF],
+    );
+    assert.equal(staffNotif.length, 1);
+  });
+});
+
+test("IT-28 T11/AC-02.3/WL-BR-08: chấp nhận offer quá hạn bị 409; sweepExpiredOffers đóng expired và mời ứng viên kế tiếp", async () => {
+  const slotId = await addSlot({ doctorId: 1, day: 5, start: "17:00", end: "17:30" });
+  const e1 = await addEntry({ patientId: 1, specializationId: 1, priority: "urgent" });
+  await addEntry({ patientId: 2, specializationId: 1, priority: "normal" });
+  const expiredOfferId = await addOffer({
+    slotId,
+    entryId: e1,
+    patientId: 1,
+    status: "pending",
+    expiresInMinutes: -2,
+  });
+  await pool.query("update waiting_list_entries set status = 'offered' where id = $1", [e1]);
+
+  await withHttpServer(async (baseUrl) => {
+    const lateRes = await fetch(`${baseUrl}/api/offers/${expiredOfferId}/accept`, {
+      method: "POST",
+      headers: { "x-demo-user-id": "1" },
+    });
+    assert.equal(lateRes.status, 409);
+
+    const sweepRes = await offerEngine.sweepExpiredOffers();
+    assert.equal(sweepRes.expiredCount, 1);
+    assert.deepEqual(sweepRes.slotIds, [slotId]);
+
+    const { rows: oldOffer } = await pool.query("select status from appointment_offers where id = $1", [expiredOfferId]);
+    assert.equal(oldOffer[0].status, "expired");
+
+    const { rows: e1Row } = await pool.query("select status from waiting_list_entries where id = $1", [e1]);
+    assert.equal(e1Row[0].status, "waiting");
+
+    const { rows: expNotif } = await pool.query(
+      "select event_type from notifications where user_id = 1 and event_type = 'offer_expired'",
+    );
+    assert.equal(expNotif.length, 1);
+
+    const { rows: nextOffer } = await pool.query(
+      "select patient_id, status from appointment_offers where slot_id = $1 and status = 'pending'",
+      [slotId],
+    );
+    assert.equal(nextOffer.length, 1);
+    assert.equal(nextOffer[0].patient_id, 2);
+  });
+});
+
+test("IT-29 T12/US-05/WL-BR-12: GET /api/my-offers và GET /api/offers trả đúng dữ liệu join và phân quyền", async () => {
+  const slotId = await addSlot({ doctorId: 1, day: 5, start: "18:00", end: "18:30" });
+  const e1 = await addEntry({ patientId: 1, specializationId: 1, priority: "high", preferredType: "online" });
+  await addOffer({ slotId, entryId: e1, patientId: 1, status: "pending" });
+
+  await withHttpServer(async (baseUrl) => {
+    const myRes = await fetch(`${baseUrl}/api/my-offers`, {
+      headers: { "x-demo-user-id": "1" },
+    });
+    assert.equal(myRes.status, 200);
+    const myBody = await myRes.json();
+    assert.equal(myBody.data.length, 1);
+    assert.equal(myBody.data[0].patientId, 1);
+    assert.equal(myBody.data[0].preferredType, "online");
+    assert.ok(myBody.data[0].doctorName);
+
+    const myForbidden = await fetch(`${baseUrl}/api/my-offers`, {
+      headers: { "x-demo-user-id": String(STAFF) },
+    });
+    assert.equal(myForbidden.status, 403);
+
+    const staffRes = await fetch(`${baseUrl}/api/offers?status=pending&slotId=${slotId}`, {
+      headers: { "x-demo-user-id": String(STAFF) },
+    });
+    assert.equal(staffRes.status, 200);
+    const staffBody = await staffRes.json();
+    assert.equal(staffBody.data.length, 1);
+    assert.equal(staffBody.data[0].priority, "high");
+    assert.ok(staffBody.data[0].patientName);
+
+    const staffForbidden = await fetch(`${baseUrl}/api/offers`, {
+      headers: { "x-demo-user-id": "1" },
+    });
+    assert.equal(staffForbidden.status, 403);
+  });
+});

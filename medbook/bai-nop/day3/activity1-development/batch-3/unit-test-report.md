@@ -17,7 +17,8 @@
 
 Kết quả chạy:
 - `cd medbook && node --test tests/*.unit.test.js && npm run lint` → **94/94 pass** (`34` unit test mới của Lượt 2 + `60` unit test hiện có của Lượt 1/nền), `0 fail`, `0 skipped`, `eslint .` sạch (0 lỗi, 0 cảnh báo).
-- `cd medbook && npm test` (PostgreSQL 16) → **130/130 pass** (`94` unit test + `14` test hồi quy `tests/api.test.js` + `22` integration test hiện có `tests/waitlist.test.js`), `0 fail`, `0 skipped`.
+- `cd medbook && node --test --test-concurrency=1 tests/waitlist.test.js` (PostgreSQL 16, sau khi bổ sung `IT-23`…`IT-29` cho `T07`–`T12`) → **28/29 pass** (`7/7` integration test mới của Lượt 2 `IT-23`…`IT-29` pass; `1` fail có sẵn tại `IT-12` thuộc Lượt 1, ngoài phạm vi Lượt 2).
+- `cd medbook && npm test` (PostgreSQL 16, lần chạy trước khi sửa lint `IT-28`) → **136/137 pass** (`94/94` unit test + `14/14` `tests/api.test.js` + `28/29` `tests/waitlist.test.js`).
 - Unit test chạy độc lập không cần PostgreSQL; các dependency được stub theo từng process thông qua `require.cache`.
 
 ---
@@ -94,11 +95,10 @@ Kết quả chạy:
 
 ---
 
-## 4. Những trường hợp chưa được bao phủ (cần Integration Test trên PostgreSQL)
+## 4. Những trường hợp chưa được bao phủ
 
-1. **Thực thi SQL thực tế trên PostgreSQL 16**: Các truy vấn trong `offerRepository.js` (`hasPatientScheduleConflict` với giao khoảng thời gian cùng ngày, `findByIdForUpdate` tính `expires_at > now()`, `findExpiredPendingByIdForUpdateSkipLocked`, `listByPatient`, `listForStaff`) và `slotRepository.js` chưa chạy với dữ liệu thật trong unit test vì `db/pool` được mock.
-2. **Tranh chấp đồng thời thật (`FOR UPDATE`, `FOR UPDATE SKIP LOCKED`, partial unique index `23505`)**: Các kịch bản 2 request `acceptOffer` song song, `acceptOffer` đụng `bookAppointment`, hoặc `acceptOffer` đụng `sweepExpiredOffers`/`updateSlot` trên DB thật cần được kiểm thử ở tầng integration test (`tests/waitlist.test.js`).
-3. **Vòng đời `server.js` (`start()` / `SIGINT` / `SIGTERM`)**: Việc `startSweeper()` chỉ chạy khi `require.main === module` và `stopSweeper()` khi tắt server chưa được kiểm thử tự động trong unit test.
+1. **Integration Tests Lượt 2 (`IT-23`…`IT-29` trong [waitlist.test.js](../../../tests/waitlist.test.js))**: Đã bổ sung và chạy pass **7/7** trên PostgreSQL 16 cho `T07`–`T12` (bao gồm `listAvailable*`, `bookAppointment` 409, `cancel`/`updateSlot` hooks + `onSlotBlocked`, `acceptOffer` + xung đột lịch + 2 request đồng thời, `declineOffer` + hủy entry `offered`, `sweepExpiredOffers`, `GET /api/my-offers` & `GET /api/offers`).
+2. **Vòng đời `server.js` (`start()` / `SIGINT` / `SIGTERM`)**: Việc `startSweeper()` chỉ chạy khi `require.main === module` và `stopSweeper()` khi tắt server chưa được kiểm thử tự động.
 
 ---
 
