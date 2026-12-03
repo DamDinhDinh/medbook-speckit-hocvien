@@ -22,8 +22,15 @@ function slotSelect(where = "") {
   `;
 }
 
+const PENDING_OFFER_NOT_EXISTS = `not exists (
+  select 1 from appointment_offers o
+  where o.slot_id = s.id
+    and o.status = 'pending'
+    and o.expires_at > now()
+)`;
+
 async function listAvailable() {
-  return query(slotSelect("where s.status = 'available' and s.date >= current_date"));
+  return query(slotSelect(`where s.status = 'available' and s.date >= current_date and ${PENDING_OFFER_NOT_EXISTS}`));
 }
 
 async function listAllUpcoming({ date } = {}) {
@@ -38,7 +45,7 @@ async function listAllUpcoming({ date } = {}) {
 
 async function listAvailableByDoctor(doctorId, date) {
   const params = [doctorId];
-  let where = "where s.doctor_id = $1 and s.status = 'available' and s.date >= current_date";
+  let where = `where s.doctor_id = $1 and s.status = 'available' and s.date >= current_date and ${PENDING_OFFER_NOT_EXISTS}`;
   if (date) {
     params.push(date);
     where += ` and s.date = $${params.length}`;
@@ -73,6 +80,20 @@ async function updateStatus(client, slotId, status) {
   await client.query("update slots set status = $2 where id = $1", [slotId, status]);
 }
 
+async function updateSlotWithClient(client, { id, startTime, endTime, status }) {
+  const result = await client.query(
+    `update slots
+     set
+       start_time = coalesce($2, start_time),
+       end_time = coalesce($3, end_time),
+       status = coalesce($4, status)
+     where id = $1
+     returning id`,
+    [id, startTime || null, endTime || null, status || null],
+  );
+  return result.rows[0] || null;
+}
+
 async function updateSlot({ id, startTime, endTime, status }) {
   const rows = await query(
     `update slots
@@ -97,4 +118,5 @@ module.exports = {
   findForUpdate,
   updateStatus,
   updateSlot,
+  updateSlotWithClient,
 };

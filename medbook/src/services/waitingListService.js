@@ -205,7 +205,7 @@ async function updatePriority({ entryId, user, body = {} }) {
   return updated;
 }
 
-async function cancelEntry({ entryId, user }) {
+async function cancelEntryWithResult({ entryId, user }) {
   const id = toInt(entryId);
   if (!id || id <= 0) {
     throw httpError(400, "Mã yêu cầu chờ không hợp lệ");
@@ -213,6 +213,7 @@ async function cancelEntry({ entryId, user }) {
 
   const client = await getClient();
   let committed = false;
+  let revokedSlotId = null;
   try {
     await client.query("begin");
     // Khóa offer pending trước waiting_list_entries để đồng bộ thứ tự khóa với acceptOffer/declineOffer, tránh deadlock.
@@ -241,6 +242,7 @@ async function cancelEntry({ entryId, user }) {
     if (entry.status === "offered") {
       const revokedOffer = await offerRepository.revokePendingByWaitingEntryId(client, id);
       if (revokedOffer) {
+        revokedSlotId = revokedOffer.slotId;
         const patientUser = await userRepository.findByPatientId(entry.patientId, client);
         if (patientUser) {
           await notificationRepository.create(client, {
@@ -266,7 +268,13 @@ async function cancelEntry({ entryId, user }) {
     client.release();
   }
 
-  return waitingListRepository.findById(id);
+  const entry = await waitingListRepository.findById(id);
+  return { entry, revokedSlotId };
+}
+
+async function cancelEntry({ entryId, user }) {
+  const { entry } = await cancelEntryWithResult({ entryId, user });
+  return entry;
 }
 
 module.exports = {
@@ -275,4 +283,5 @@ module.exports = {
   listEntriesForStaff,
   updatePriority,
   cancelEntry,
+  cancelEntryWithResult,
 };

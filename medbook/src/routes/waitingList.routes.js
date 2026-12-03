@@ -1,5 +1,6 @@
 const express = require("express");
 const waitingListService = require("../services/waitingListService");
+const offerEngine = require("../services/offerEngine");
 const { demoAuth } = require("../middleware/demoAuth");
 const { requireRole } = require("../middleware/requireRole");
 
@@ -50,11 +51,18 @@ router.patch("/waiting-list/:id/priority", demoAuth, requireRole("staff"), async
 
 router.post("/waiting-list/:id/cancel", demoAuth, async (req, res, next) => {
   try {
-    const data = await waitingListService.cancelEntry({
+    const { entry, revokedSlotId } = await waitingListService.cancelEntryWithResult({
       entryId: req.params.id,
       user: req.user,
     });
-    res.json({ data });
+    if (revokedSlotId) {
+      try {
+        await offerEngine.onSlotBecameAvailable(revokedSlotId);
+      } catch (engineError) {
+        console.error("offerEngine.onSlotBecameAvailable failed after waitlist cancel:", engineError);
+      }
+    }
+    res.json({ data: entry });
   } catch (error) {
     next(error);
   }

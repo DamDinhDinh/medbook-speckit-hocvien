@@ -47,7 +47,35 @@ function buildStaffNoCandidateNotification(slotContext, hasTried) {
   };
 }
 
+function buildOfferRevokedNotification(slotContext, offerId) {
+  const slotInfo = slotContext
+    ? `khung giờ ${slotContext.startTime}–${slotContext.endTime} ngày ${slotContext.date} của ${slotContext.doctorName} (${slotContext.specialization})`
+    : "khung giờ khám";
+  return {
+    eventType: "offer_revoked",
+    title: "Đề xuất khung giờ đã được thu hồi",
+    message: `Đề xuất ${slotInfo} đã được thu hồi do khung giờ không còn khả dụng.`,
+    relatedEntityType: "offer",
+    relatedEntityId: offerId,
+  };
+}
+
+function buildOfferExpiredNotification(slotContext, offerId) {
+  const slotInfo = slotContext
+    ? `khung giờ ${slotContext.startTime}–${slotContext.endTime} ngày ${slotContext.date} của ${slotContext.doctorName} (${slotContext.specialization})`
+    : "khung giờ khám";
+  return {
+    eventType: "offer_expired",
+    title: "Đề xuất khung giờ đã hết hạn",
+    message: `Đề xuất ${slotInfo} đã hết hạn phản hồi.`,
+    relatedEntityType: "offer",
+    relatedEntityId: offerId,
+  };
+}
+
 const MAX_CANDIDATE_ATTEMPTS = 5;
+let sweeperTimer = null;
+let isSweeping = false;
 
 async function onSlotBecameAvailable(slotId) {
   const normalizedSlotId = toInt(slotId);
@@ -164,6 +192,181 @@ async function onSlotBecameAvailable(slotId) {
   }
 }
 
+async function onSlotBlocked(slotId) {
+  const normalizedSlotId = toInt(slotId);
+  if (!normalizedSlotId || normalizedSlotId <= 0) {
+    return { status: "skipped", reason: "invalid_slot_id" };
+  }
+
+  const client = await getClient();
+  let committed = false;
+  try {
+    await client.query("begin");
+
+    const pendingOffer = await offerRepository.findPendingBySlotForUpdate(client, normalizedSlotId);
+    if (!pendingOffer) {
+      await client.query("rollback");
+      return { status: "skipped", reason: "no_pending_offer" };
+    }
+
+    const lockedSlot = await slotRepository.findForUpdate(client, normalizedSlotId);
+    if (!lockedSlot || lockedSlot.status === "available") {
+      await client.query("rollback");
+      return { status: "skipped", reason: "slot_still_available" };
+    }
+
+    const revoked = await offerRepository.markRevoked(client, pendingOffer.id);
+    if (!revoked) {
+      await client.query("rollback");
+      return { status: "skipped", reason: "offer_not_pending" };
+    }
+
+    await waitingListRepository.updateStatusConditional(
+      client,
+      pendingOffer.waitingEntryId,
+      "offered",
+      "waiting",
+    );
+
+    const slotContext = await offerRepository.findSlotDispatchContext(
+      client,
+      normalizedSlotId,
+      0,
+      config.APP_TIMEZONE,
+    );
+    const patientUser = await userRepository.findByPatientId(pendingOffer.patientId, client);
+    if (patientUser) {
+      await notificationRepository.create(client, {
+        userId: patientUser.id,
+        ...buildOfferRevokedNotification(slotContext, pendingOffer.id),
+      });
+    }
+
+    await client.query("commit");
+    committed = true;
+    return { status: "revoked", offerId: pendingOffer.id };
+  } catch (error) {
+    if (!committed) {
+      await client.query("rollback");
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function expireSingleOffer(offerId) {
+  const client = await getClient();
+  let committed = false;
+  try {
+    await client.query("begin");
+
+    const lockedOffer = await offerRepository.findExpiredPendingByIdForUpdateSkipLocked(client, offerId);
+    if (!lockedOffer) {
+      await client.query("rollback");
+      return null;
+    }
+
+    const expired = await offerRepository.markExpired(client, lockedOffer.id);
+    if (!expired) {
+      await client.query("rollback");
+      return null;
+    }
+
+    await waitingListRepository.updateStatusConditional(
+      client,
+      lockedOffer.waitingEntryId,
+      "offered",
+      "waiting",
+    );
+
+    const slotContext = await offerRepository.findSlotDispatchContext(
+      client,
+      lockedOffer.slotId,
+      0,
+      config.APP_TIMEZONE,
+    );
+    const patientUser = await userRepository.findByPatientId(lockedOffer.patientId, client);
+    if (patientUser) {
+      await notificationRepository.create(client, {
+        userId: patientUser.id,
+        ...buildOfferExpiredNotification(slotContext, lockedOffer.id),
+      });
+    }
+
+    await client.query("commit");
+    committed = true;
+    return lockedOffer.slotId;
+  } catch (error) {
+    if (!committed) {
+      await client.query("rollback");
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function sweepExpiredOffers() {
+  const candidateIds = await offerRepository.listExpiredPendingIds();
+  const slotIds = [];
+
+  for (const offerId of candidateIds) {
+    try {
+      const slotId = await expireSingleOffer(offerId);
+      if (slotId) {
+        slotIds.push(slotId);
+      }
+    } catch (error) {
+      console.error(`offerEngine.sweepExpiredOffers failed for offer ${offerId}:`, error);
+    }
+  }
+
+  for (const slotId of slotIds) {
+    try {
+      await onSlotBecameAvailable(slotId);
+    } catch (error) {
+      console.error(`offerEngine.onSlotBecameAvailable failed after expire for slot ${slotId}:`, error);
+    }
+  }
+
+  return { expiredCount: slotIds.length, slotIds };
+}
+
+function startSweeper(intervalMs = config.OFFER_SWEEP_INTERVAL_MS) {
+  if (sweeperTimer) {
+    return sweeperTimer;
+  }
+
+  sweeperTimer = setInterval(async () => {
+    if (isSweeping) return;
+    isSweeping = true;
+    try {
+      await sweepExpiredOffers();
+    } catch (error) {
+      console.error("offerEngine.sweeper tick failed:", error);
+    } finally {
+      isSweeping = false;
+    }
+  }, intervalMs);
+
+  if (typeof sweeperTimer.unref === "function") {
+    sweeperTimer.unref();
+  }
+  return sweeperTimer;
+}
+
+function stopSweeper() {
+  if (sweeperTimer) {
+    clearInterval(sweeperTimer);
+    sweeperTimer = null;
+  }
+}
+
 module.exports = {
   onSlotBecameAvailable,
+  onSlotBlocked,
+  sweepExpiredOffers,
+  startSweeper,
+  stopSweeper,
 };

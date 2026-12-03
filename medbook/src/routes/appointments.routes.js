@@ -1,5 +1,6 @@
 const express = require("express");
 const appointmentService = require("../services/appointmentService");
+const offerEngine = require("../services/offerEngine");
 const { demoAuth } = require("../middleware/demoAuth");
 const { requireRole } = require("../middleware/requireRole");
 
@@ -44,12 +45,18 @@ router.post("/appointments/:id/confirm", demoAuth, requireRole("staff"), async (
 
 router.post("/appointments/:id/cancel", demoAuth, async (req, res, next) => {
   try {
-    res.json({
-      data: await appointmentService.cancelAppointment({
-        appointmentId: req.params.id,
-        user: req.user,
-      }),
+    const appointment = await appointmentService.cancelAppointment({
+      appointmentId: req.params.id,
+      user: req.user,
     });
+    if (appointment?.slotId) {
+      try {
+        await offerEngine.onSlotBecameAvailable(appointment.slotId);
+      } catch (engineError) {
+        console.error("offerEngine.onSlotBecameAvailable failed after cancel:", engineError);
+      }
+    }
+    res.json({ data: appointment });
   } catch (error) {
     next(error);
   }

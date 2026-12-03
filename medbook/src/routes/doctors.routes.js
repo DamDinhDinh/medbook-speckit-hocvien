@@ -2,6 +2,7 @@ const express = require("express");
 const doctorRepository = require("../repositories/doctorRepository");
 const slotRepository = require("../repositories/slotRepository");
 const slotService = require("../services/slotService");
+const offerEngine = require("../services/offerEngine");
 const { demoAuth } = require("../middleware/demoAuth");
 const { requireRole } = require("../middleware/requireRole");
 const { toInt } = require("../utils/validate");
@@ -65,7 +66,24 @@ router.post("/slots", demoAuth, requireRole("staff"), async (req, res, next) => 
 
 router.put("/slots/:id", demoAuth, requireRole("staff"), async (req, res, next) => {
   try {
-    res.json({ data: await slotService.updateSlot({ id: req.params.id, ...req.body }) });
+    const { slot, previousStatus } = await slotService.updateSlotWithTransition({
+      id: req.params.id,
+      ...req.body,
+    });
+    if (previousStatus === "booked" && slot.status === "available") {
+      try {
+        await offerEngine.onSlotBecameAvailable(slot.id);
+      } catch (engineError) {
+        console.error("offerEngine.onSlotBecameAvailable failed after slot reopen:", engineError);
+      }
+    } else if (previousStatus === "available" && slot.status === "booked") {
+      try {
+        await offerEngine.onSlotBlocked(slot.id);
+      } catch (engineError) {
+        console.error("offerEngine.onSlotBlocked failed after slot block:", engineError);
+      }
+    }
+    res.json({ data: slot });
   } catch (error) {
     next(error);
   }
