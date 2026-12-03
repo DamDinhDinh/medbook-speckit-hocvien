@@ -782,3 +782,109 @@ test("IT-29 T12/US-05/WL-BR-12: GET /api/my-offers và GET /api/offers trả đ�
     assert.equal(staffForbidden.status, 403);
   });
 });
+
+test("IT-30 T15/WL-BR-11/AC-02.5: acceptOffer đụng bookAppointment đồng thời chỉ có 1 lịch hẹn hoạt động", async () => {
+  const slotId = await addSlot({ doctorId: 1, day: 6, start: "09:00", end: "09:30" });
+  const entryId = await addEntry({ patientId: 1, specializationId: 1 });
+  const offerId = await addOffer({ slotId, entryId, patientId: 1 });
+  await pool.query("update waiting_list_entries set status = 'offered' where id = $1", [entryId]);
+
+  await withHttpServer(async (baseUrl) => {
+    const [acceptRes, bookRes] = await Promise.all([
+      fetch(`${baseUrl}/api/offers/${offerId}/accept`, {
+        method: "POST",
+        headers: { "x-demo-user-id": "1" },
+      }),
+      fetch(`${baseUrl}/api/appointments`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-demo-user-id": "3",
+        },
+        body: JSON.stringify({ slotId, type: "in_person" }),
+      }),
+    ]);
+
+    const okCount = [acceptRes.status, bookRes.status].filter((s) => s === 200 || s === 201).length;
+    const conflictCount = [acceptRes.status, bookRes.status].filter((s) => s === 409).length;
+    assert.equal(okCount, 1);
+    assert.equal(conflictCount, 1);
+
+    const { rows: appts } = await pool.query(
+      "select id from appointments where slot_id = $1 and status <> 'cancelled'",
+      [slotId],
+    );
+    assert.equal(appts.length, 1);
+  });
+});
+
+test("IT-31 T15/WL-BR-11/AC-02.3: sweepExpiredOffers đụng acceptOffer và declineOffer không gây lỗi trạng thái", async () => {
+  const slot1 = await addSlot({ doctorId: 1, day: 6, start: "10:00", end: "10:30" });
+  const e1 = await addEntry({ patientId: 1, specializationId: 1, priority: "urgent" });
+  await addEntry({ patientId: 2, specializationId: 1, priority: "normal" });
+  const expiredOffer1 = await addOffer({
+    slotId: slot1,
+    entryId: e1,
+    patientId: 1,
+    status: "pending",
+    expiresInMinutes: -1,
+  });
+  await pool.query("update waiting_list_entries set status = 'offered' where id = $1", [e1]);
+
+  const slot2 = await addSlot({ doctorId: 1, day: 6, start: "10:30", end: "11:00" });
+  const e3 = await addEntry({ patientId: 3, specializationId: 1, priority: "urgent" });
+  await addEntry({ patientId: 4, specializationId: 1, priority: "normal" });
+  const expiredOffer2 = await addOffer({
+    slotId: slot2,
+    entryId: e3,
+    patientId: 3,
+    status: "pending",
+    expiresInMinutes: -1,
+  });
+  await pool.query("update waiting_list_entries set status = 'offered' where id = $1", [e3]);
+
+  await withHttpServer(async (baseUrl) => {
+    const [acceptRes, declineRes] = await Promise.all([
+      fetch(`${baseUrl}/api/offers/${expiredOffer1}/accept`, {
+        method: "POST",
+        headers: { "x-demo-user-id": "1" },
+      }),
+      fetch(`${baseUrl}/api/offers/${expiredOffer2}/decline`, {
+        method: "POST",
+        headers: { "x-demo-user-id": "4" },
+      }),
+      offerEngine.sweepExpiredOffers(),
+    ]);
+
+    assert.equal(acceptRes.status, 409);
+    assert.equal([200, 409].includes(declineRes.status), true);
+
+    const { rows: pending1 } = await pool.query(
+      "select id from appointment_offers where slot_id = $1 and status = 'pending'",
+      [slot1],
+    );
+    const { rows: pending2 } = await pool.query(
+      "select id from appointment_offers where slot_id = $1 and status = 'pending'",
+      [slot2],
+    );
+    assert.equal(pending1.length <= 1, true);
+    assert.equal(pending2.length <= 1, true);
+  });
+});
+
+test("IT-32 T15/WL-BR-11/AC-03.1: hai lần kích hoạt onSlotBecameAvailable đồng thời chỉ tạo tối đa 1 offer pending", async () => {
+  const slotId = await addSlot({ doctorId: 1, day: 6, start: "11:00", end: "11:30" });
+  await addEntry({ patientId: 1, specializationId: 1, priority: "urgent" });
+  await addEntry({ patientId: 2, specializationId: 1, priority: "normal" });
+
+  await Promise.all([
+    offerEngine.onSlotBecameAvailable(slotId),
+    offerEngine.onSlotBecameAvailable(slotId),
+  ]);
+
+  const { rows: pendingOffers } = await pool.query(
+    "select id, patient_id from appointment_offers where slot_id = $1 and status = 'pending'",
+    [slotId],
+  );
+  assert.equal(pendingOffers.length, 1);
+});

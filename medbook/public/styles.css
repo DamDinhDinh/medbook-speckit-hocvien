@@ -1325,3 +1325,87 @@ select {
     scroll-behavior: auto !important;
   }
 }
+
+/* ─────────────────────────────  DANH SÁCH CHỜ, ĐỀ XUẤT & THÔNG BÁO  ───────────────────────────── */
+
+.offer-list,
+.waitlist-list,
+.notif-list {
+  display: grid;
+  gap: var(--gap-3);
+  margin-top: var(--gap-4);
+}
+
+.offer-card,
+.waitlist-item,
+.notif-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-3);
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.offer-card--pending {
+  border-color: var(--brand-line);
+  background: var(--brand-tint);
+}
+
+.offer-card.is-expired {
+  opacity: 0.65;
+}
+
+.waitlist-actions-inline {
+  display: grid;
+  gap: var(--gap-2);
+  justify-items: end;
+}
+
+.notif-item.is-unread {
+  border-color: var(--brand-line);
+  background: var(--surface);
+}
+
+.notif-time {
+  margin-top: 0.2rem;
+  font-size: var(--text-xs);
+  color: var(--faint);
+}
+
+.badge-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  padding: 0 0.4rem;
+  margin-left: 0.35rem;
+  border-radius: var(--r-full);
+  background: var(--bad);
+  color: #ffffff;
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  vertical-align: middle;
+}
+
+.chip--urgent {
+  background: var(--bad-tint);
+  border-color: var(--bad-line);
+  color: var(--bad);
+}
+
+.chip--high {
+  background: var(--warn-tint);
+  border-color: var(--warn-line);
+  color: var(--warn);
+}
+
+.chip--normal {
+  background: var(--surface-3);
+  border-color: var(--line);
+  color: var(--ink-2);
+}

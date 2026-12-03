@@ -9,16 +9,28 @@ import {
   showLogin,
 } from "./views/login.js";
 import {
+  createWaitingListEntry,
   loadDoctors,
   loadMyAppointments,
+  loadMyOffers,
+  loadMyWaitingList,
+  loadPatientNotifications,
   loadSlots,
   loadSpecializations,
+  renderWaitlistOptions,
+  stopOfferCountdown,
 } from "./views/patient.js";
 import {
   createSlot,
+  createStaffWaitingListEntry,
   loadManageSlots,
-  renderSlotDoctorOptions,
   loadStaffAppointments,
+  loadStaffNotifications,
+  loadStaffOffers,
+  loadStaffWaitingList,
+  renderSlotDoctorOptions,
+  renderStaffWaitlistOptions,
+  syncCreatePriorityReasonUI,
 } from "./views/staff.js";
 
 /* ─────────────────────────────  Giao diện sáng / tối  ───────────────────────────── */
@@ -43,16 +55,54 @@ function toggleTheme() {
 
 /* ─────────────────────────────  Khung ứng dụng  ───────────────────────────── */
 
+const POLL_INTERVAL_MS = 15000;
+let pollTimer = null;
+
+function stopPolling() {
+  if (pollTimer) {
+    window.clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  stopOfferCountdown();
+}
+
+function startPolling() {
+  stopPolling();
+  if (!state.user) return;
+
+  pollTimer = window.setInterval(async () => {
+    if (!state.user) {
+      stopPolling();
+      return;
+    }
+    try {
+      if (state.user.role === "patient") {
+        await Promise.all([loadMyOffers(), loadPatientNotifications()]);
+      } else {
+        await Promise.all([loadStaffNotifications(), loadStaffOffers()]);
+      }
+    } catch (error) {
+      console.error("Polling failed:", error);
+    }
+  }, POLL_INTERVAL_MS);
+}
+
 const NAV = {
   patient: [
     ["patientView", "Tổng quan"],
+    ["patientOffersPanel", "Đề xuất giờ"],
     ["doctorList", "Tìm bác sĩ"],
     ["myAppointments", "Lịch của tôi"],
+    ["patientWaitlistPanel", "Danh sách chờ"],
+    ["patientNotificationsPanel", "Thông báo"],
   ],
   staff: [
     ["staffView", "Tổng quan"],
     ["staffAppointments", "Lịch hẹn"],
     ["manageSlots", "Lịch làm việc"],
+    ["staffWaitlistPanel", "Danh sách chờ"],
+    ["staffOffersPanel", "Đề xuất"],
+    ["staffNotificationsPanel", "Thông báo"],
   ],
 };
 
@@ -88,9 +138,21 @@ function renderUserShell() {
 async function loadAll() {
   el("apiStatus").textContent = "Đang đồng bộ";
   if (state.user.role === "patient") {
-    await Promise.all([loadDoctors(), loadMyAppointments()]);
+    await Promise.all([
+      loadDoctors(),
+      loadMyAppointments(),
+      loadMyWaitingList(),
+      loadMyOffers(),
+      loadPatientNotifications(),
+    ]);
   } else {
-    await Promise.all([loadStaffAppointments(), loadManageSlots()]);
+    await Promise.all([
+      loadStaffAppointments(),
+      loadManageSlots(),
+      loadStaffWaitingList(),
+      loadStaffOffers(),
+      loadStaffNotifications(),
+    ]);
   }
   el("apiStatus").textContent = "Đã kết nối";
 }
@@ -103,7 +165,10 @@ async function loadAfterLogin() {
   await loadSpecializations();
   await loadDoctors();
   renderSlotDoctorOptions();
+  renderWaitlistOptions();
+  renderStaffWaitlistOptions();
   await loadAll();
+  startPolling();
 }
 
 /* Mọi handler đều đi qua đây để lỗi API hiện thành toast thay vì im lặng. */
@@ -120,7 +185,10 @@ function guard(handler) {
 function bindEvents() {
   el("quickAccount").addEventListener("change", fillLoginFromQuickAccount);
   el("loginForm").addEventListener("submit", guard((event) => login(event, loadAfterLogin)));
-  el("logoutBtn").addEventListener("click", showLogin);
+  el("logoutBtn").addEventListener("click", () => {
+    stopPolling();
+    showLogin();
+  });
   el("themeToggle").addEventListener("click", toggleTheme);
 
   el("searchDoctorsBtn").addEventListener("click", guard(loadDoctors));
@@ -130,11 +198,21 @@ function bindEvents() {
   });
   el("slotDate").addEventListener("change", guard(() => loadSlots()));
   el("refreshMyAppointments").addEventListener("click", guard(loadMyAppointments));
+  el("waitlistForm").addEventListener("submit", guard(createWaitingListEntry));
+  el("refreshMyWaitlist").addEventListener("click", guard(loadMyWaitingList));
+  el("refreshMyOffers").addEventListener("click", guard(loadMyOffers));
+  el("refreshPatientNotifications").addEventListener("click", guard(loadPatientNotifications));
 
   el("staffDate").addEventListener("change", guard(loadAll));
   el("loadStaffAppointments").addEventListener("click", guard(loadStaffAppointments));
   el("refreshManageSlots").addEventListener("click", guard(loadManageSlots));
   el("slotForm").addEventListener("submit", guard(createSlot));
+  el("filterStaffWaitlist").addEventListener("click", guard(loadStaffWaitingList));
+  el("staffWaitlistForm").addEventListener("submit", guard(createStaffWaitingListEntry));
+  el("staffWlCreateReasonSelect").addEventListener("change", syncCreatePriorityReasonUI);
+  el("staffOfferStatus").addEventListener("change", guard(loadStaffOffers));
+  el("refreshStaffOffers").addEventListener("click", guard(loadStaffOffers));
+  el("refreshStaffNotifications").addEventListener("click", guard(loadStaffNotifications));
 
   window.addEventListener("medbook:reload", guard(loadAll));
 }

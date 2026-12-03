@@ -149,3 +149,262 @@ export async function cancelAppointment(id) {
   toast("Đã hủy lịch hẹn");
   window.dispatchEvent(new CustomEvent("medbook:reload"));
 }
+
+/* ─────────────────────────────  Danh sách chờ & Đề xuất  ───────────────────────────── */
+
+let offerCountdownTimer = null;
+
+export function stopOfferCountdown() {
+  if (offerCountdownTimer) {
+    window.clearInterval(offerCountdownTimer);
+    offerCountdownTimer = null;
+  }
+}
+
+function formatRemaining(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+  const secs = String(totalSec % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
+
+function priorityChip(priority) {
+  const cls =
+    priority === "urgent"
+      ? "chip--urgent"
+      : priority === "high"
+        ? "chip--high"
+        : "chip--normal";
+  return `<span class="chip ${cls}">${escapeHtml(labels[priority] || priority)}</span>`;
+}
+
+function waitlistStatusChip(status) {
+  if (status === "fulfilled") return '<span class="chip chip--done">Đã nhận lịch</span>';
+  if (status === "cancelled") return '<span class="chip chip--off">Đã hủy</span>';
+  if (status === "offered") return '<span class="chip chip--pending">Đang có đề xuất</span>';
+  return '<span class="chip chip--open">Đang chờ</span>';
+}
+
+function formatDateRange(from, to) {
+  if (from && to) return `${from} → ${to}`;
+  if (from) return `Từ ${from}`;
+  if (to) return `Đến ${to}`;
+  return "Mọi ngày";
+}
+
+export function renderWaitlistOptions() {
+  const specSelect = el("wlSpecialization");
+  if (specSelect) {
+    specSelect.innerHTML = state.specializations.length
+      ? state.specializations
+          .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`)
+          .join("")
+      : '<option value="">Chưa có chuyên khoa</option>';
+  }
+
+  const docSelect = el("wlDoctor");
+  if (docSelect) {
+    docSelect.innerHTML = [
+      '<option value="">Bất kỳ bác sĩ</option>',
+      ...state.doctors.map(
+        (doc) =>
+          `<option value="${escapeHtml(doc.id)}">${escapeHtml(doc.name)} · ${escapeHtml(doc.specialization)}</option>`,
+      ),
+    ].join("");
+  }
+}
+
+export async function createWaitingListEntry(event) {
+  event.preventDefault();
+  if (state.user.role !== "patient") return;
+
+  const specializationId = Number(el("wlSpecialization").value);
+  const doctorVal = el("wlDoctor").value;
+  const desiredDateFrom = el("wlDateFrom").value || null;
+  const desiredDateTo = el("wlDateTo").value || null;
+
+  await api("/api/waiting-list", {
+    method: "POST",
+    body: JSON.stringify({
+      specializationId,
+      doctorId: doctorVal ? Number(doctorVal) : null,
+      preferredType: el("wlPreferredType").value,
+      desiredDateFrom,
+      desiredDateTo,
+    }),
+  });
+
+  toast("Đã đăng ký vào danh sách chờ");
+  el("wlDateFrom").value = "";
+  el("wlDateTo").value = "";
+  await loadMyWaitingList();
+}
+
+export async function loadMyWaitingList() {
+  if (state.user.role !== "patient") return;
+
+  const entries = await api("/api/my-waiting-list");
+  const list = el("myWaitlist");
+
+  list.innerHTML = entries.length
+    ? entries
+        .map((entry) => {
+          const canCancel = entry.status === "waiting" || entry.status === "offered";
+          return `
+            <article class="waitlist-item">
+              <div class="waitlist-main">
+                <p class="rail-title">
+                  ${escapeHtml(entry.specialization)} · ${escapeHtml(entry.doctorName || "Bất kỳ bác sĩ")}
+                </p>
+                <p class="rail-meta">
+                  ${escapeHtml(labels[entry.preferredType] || entry.preferredType)} ·
+                  <span class="mono">${escapeHtml(formatDateRange(entry.desiredDateFrom, entry.desiredDateTo))}</span>
+                </p>
+              </div>
+              <div class="rail-actions">
+                ${priorityChip(entry.priority)}
+                ${waitlistStatusChip(entry.status)}
+                ${
+                  canCancel
+                    ? `<button class="btn btn--danger btn--sm" data-cancel-wl="${escapeHtml(entry.id)}">Hủy</button>`
+                    : ""
+                }
+              </div>
+            </article>
+          `;
+        })
+        .join("")
+    : empty("Bạn chưa có yêu cầu chờ nào.");
+
+  onClick(list, "[data-cancel-wl]", (button) =>
+    cancelWaitingListEntry(Number(button.dataset.cancelWl)),
+  );
+}
+
+export async function cancelWaitingListEntry(id) {
+  await api(`/api/waiting-list/${id}/cancel`, { method: "POST", body: "{}" });
+  toast("Đã hủy yêu cầu chờ");
+  await Promise.all([loadMyWaitingList(), loadMyOffers()]);
+}
+
+function updateOfferCountdowns(container) {
+  const nodes = container.querySelectorAll("[data-expires-at]");
+  if (!nodes.length) {
+    stopOfferCountdown();
+    return;
+  }
+
+  nodes.forEach((card) => {
+    const expiresAtMs = new Date(card.dataset.expiresAt).getTime();
+    const remaining = expiresAtMs - Date.now();
+    const timerEl = card.querySelector(".offer-countdown");
+    if (remaining <= 0) {
+      if (timerEl) timerEl.textContent = "Đã hết hạn";
+      card.classList.add("is-expired");
+      card.querySelectorAll("button[data-accept-offer], button[data-decline-offer]").forEach((btn) => {
+        btn.disabled = true;
+      });
+    } else if (timerEl) {
+      timerEl.textContent = `Còn ${formatRemaining(remaining)}`;
+    }
+  });
+}
+
+export async function loadMyOffers() {
+  if (state.user.role !== "patient") return;
+
+  stopOfferCountdown();
+  const offers = await api("/api/my-offers?status=pending");
+  const pendingOffers = offers.filter((offer) => offer.status === "pending");
+  const list = el("patientOffers");
+
+  list.innerHTML = pendingOffers.length
+    ? pendingOffers
+        .map(
+          (offer) => `
+          <article class="offer-card offer-card--pending" data-expires-at="${escapeHtml(offer.expiresAt)}">
+            <div class="offer-main">
+              <p class="rail-title">${escapeHtml(offer.doctorName)} · ${escapeHtml(offer.specialization)}</p>
+              <p class="rail-meta">
+                <span class="mono">${escapeHtml(offer.date)} ${escapeHtml(offer.startTime)}–${escapeHtml(offer.endTime)}</span>
+                · Phòng ${escapeHtml(offer.room)} · ${escapeHtml(labels[offer.preferredType] || offer.preferredType)}
+              </p>
+            </div>
+            <div class="rail-actions">
+              <span class="chip chip--pending offer-countdown num">Còn --:--</span>
+              <button class="btn btn--primary btn--sm" data-accept-offer="${escapeHtml(offer.id)}">Chấp nhận</button>
+              <button class="btn btn--danger btn--sm" data-decline-offer="${escapeHtml(offer.id)}">Từ chối</button>
+            </div>
+          </article>
+        `,
+        )
+        .join("")
+    : empty("Hiện chưa có đề xuất khung giờ nào đang chờ phản hồi.");
+
+  updateOfferCountdowns(list);
+  if (pendingOffers.length) {
+    offerCountdownTimer = window.setInterval(() => updateOfferCountdowns(list), 1000);
+  }
+
+  onClick(list, "[data-accept-offer]", (button) =>
+    acceptOffer(Number(button.dataset.acceptOffer)),
+  );
+  onClick(list, "[data-decline-offer]", (button) =>
+    declineOffer(Number(button.dataset.declineOffer)),
+  );
+}
+
+export async function acceptOffer(id) {
+  await api(`/api/offers/${id}/accept`, { method: "POST", body: "{}" });
+  toast("Đã chấp nhận đề xuất và đặt lịch thành công");
+  window.dispatchEvent(new CustomEvent("medbook:reload"));
+}
+
+export async function declineOffer(id) {
+  await api(`/api/offers/${id}/decline`, { method: "POST", body: "{}" });
+  toast("Đã từ chối đề xuất");
+  await Promise.all([loadMyOffers(), loadMyWaitingList()]);
+}
+
+export async function loadPatientNotifications() {
+  if (state.user.role !== "patient") return;
+
+  const notifications = await api("/api/notifications");
+  const unread = notifications.filter((item) => !item.isRead).length;
+  const badge = el("patientUnreadBadge");
+  if (badge) {
+    badge.textContent = String(unread);
+    badge.classList.toggle("hidden", unread === 0);
+  }
+
+  const list = el("patientNotifications");
+  list.innerHTML = notifications.length
+    ? notifications
+        .map(
+          (item) => `
+          <article class="notif-item ${item.isRead ? "is-read" : "is-unread"}">
+            <div class="notif-main">
+              <p class="rail-title">${escapeHtml(item.title)}</p>
+              <p class="rail-meta">${escapeHtml(item.message)}</p>
+              <p class="notif-time mono">${escapeHtml(new Date(item.createdAt).toLocaleString("vi-VN"))}</p>
+            </div>
+            ${
+              item.isRead
+                ? '<span class="chip chip--off">Đã đọc</span>'
+                : `<button class="btn btn--quiet btn--sm" data-read-notif="${escapeHtml(item.id)}">Đánh dấu đã đọc</button>`
+            }
+          </article>
+        `,
+        )
+        .join("")
+    : empty("Chưa có thông báo nào.");
+
+  onClick(list, "[data-read-notif]", (button) =>
+    markPatientNotificationRead(Number(button.dataset.readNotif)),
+  );
+}
+
+export async function markPatientNotificationRead(id) {
+  await api(`/api/notifications/${id}/read`, { method: "POST", body: "{}" });
+  await loadPatientNotifications();
+}
