@@ -107,7 +107,7 @@ medbook/
 │       └── ...
 └── tests/
     ├── api.test.js                             # Giữ nguyên 14 ca kiểm thử cũ (100% xanh)
-    └── waiting-list.test.js                    # [MỚI] Test tích hợp theo AC/SC, đồng thời & phân quyền
+    └── waitlist.test.js                        # [MỚI] Test tích hợp theo AC/SC, đồng thời & phân quyền
 ```
 
 **Structure Decision**: Giữ nguyên cấu trúc single-project Node.js/Express + `public/` hiện có của `medbook/`, bổ sung module theo đúng 3 tầng `routes → services → repositories` và `offerEngine.js` chạy in-process.
