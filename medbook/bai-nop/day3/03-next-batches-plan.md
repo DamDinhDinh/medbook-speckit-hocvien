@@ -38,11 +38,16 @@ flowchart LR
   B3 --> E2E["Mốc: Full E2E Test (UI + API + DB)"]
 ```
 
-### Lượt 1 (Thực hiện tiếp theo): `T02 + T03 + T04 + T06` — Nền nghiệp vụ & Phát hành Offer
+### Lượt 1 (Thực hiện tiếp theo): `T02 + T03 + T04 + T06`
+
+**Coding task**
+- **Task ID**: `T02 + T03 + T04 + T06`
+- **Task name**: Nền nghiệp vụ & Phát hành Offer (Config/TZ, Notifications, Waiting List CRUD, Offer Engine)
+- **Task objective**: Đọc/validate cấu hình môi trường & múi giờ `Asia/Ho_Chi_Minh` (`T02`); xây dựng repository/service/API thông báo in-app hỗ trợ `notify(client, ...)` trong transaction (`T03`); xây dựng CRUD & phân quyền danh sách chờ (`T04`); và triển khai `offerEngine.onSlotBecameAvailable(slotId)` phát hành đề xuất khi slot trống (`T06`).
+- **Related User Story**: `US-01` (AC-01.1 → AC-01.4), `US-03` (AC-03.1 → AC-03.5), `US-04`, `US-05`, `US-07`
 
 | Thuộc tính | Đánh giá |
 | --- | --- |
-| **Tasks** | `T02` (Config/TZ) · `T03` (Notifications) · `T04` (Waiting list CRUD) · `T06` (Offer Engine) |
 | **Độ phức tạp** | **Medium–High** (`T02` Low, `T03` Low, `T04` Medium, `T06` High) |
 | **Ước lượng code** | ~450–600 LOC production + ~250–350 LOC test |
 | **File tác động** | Module config + `docker-compose.yml`; `notificationRepository.js`, `notificationService.js`, `notifications.routes.js`; `waitingListRepository.js` (mở rộng), `waitingListService.js`, `waitingList.routes.js`; `offerRepository.js`, `offerEngine.js`; gắn router vào `server.js` |
@@ -54,11 +59,16 @@ flowchart LR
 
 ---
 
-### Lượt 2: `T07 + T08 + T09 + T10 + T11 + T12` — Khóa Slot, Phản hồi Offer & Sweeper
+### Lượt 2: `T07 + T08 + T09 + T10 + T11 + T12`
+
+**Coding task**
+- **Task ID**: `T07 + T08 + T09 + T10 + T11 + T12`
+- **Task name**: Khóa Slot, Phản hồi Offer & Sweeper (Hoàn thiện Backend Flow)
+- **Task objective**: Tạm giữ slot có offer `pending` khỏi đặt công khai (`T07`); bọc transaction `FOR UPDATE` cho `slotService.updateSlot` và gắn hook kích hoạt Offer Engine sau commit khi hủy lịch hoặc đổi trạng thái slot (`T08`); triển khai `acceptOffer` với khóa đồng thời & kiểm tra xung đột (`T09`), `declineOffer` & chuyển tiếp ứng viên khi hủy entry `offered` (`T10`), sweeper dọn offer hết hạn (`T11`), và API xem danh sách đề xuất `my-offers`/`offers` (`T12`).
+- **Related User Story**: `US-02` (AC-02.1 → AC-02.5), `US-03` (AC-03.1, AC-03.3 → AC-03.5), `US-05`
 
 | Thuộc tính | Đánh giá |
 | --- | --- |
-| **Tasks** | `T07` (Slot hold) · `T08` (Hook sau commit) · `T09` (`acceptOffer`) · `T10` (`declineOffer` & hủy `offered`) · `T11` (Sweeper) · `T12` (`my-offers` / `offers`) |
 | **Độ phức tạp** | **High** (transaction + `FOR UPDATE`, `SKIP LOCKED`, sửa luồng cũ) |
 | **Ước lượng code** | ~500–650 LOC production + ~350–450 LOC test |
 | **File tác động** | `slotRepository.js`, `appointmentService.js`, `slotService.js`, `appointments.routes.js`, `doctors.routes.js` (luồng cũ); `offerService.js`, `offers.routes.js` (mới); `offerRepository.js`, `offerEngine.js`, `waitingList.routes.js`, `server.js` (mở rộng) |
@@ -71,11 +81,16 @@ flowchart LR
 
 ---
 
-### Lượt 3: `T13 + T14 + T15` — Giao diện, Concurrency & Nghiệm thu E2E
+### Lượt 3: `T13 + T14 + T15`
+
+**Coding task**
+- **Task ID**: `T13 + T14 + T15`
+- **Task name**: Giao diện Bệnh nhân/Nhân viên, Test đồng thời & Nghiệm thu E2E
+- **Task objective**: Xây dựng giao diện bệnh nhân gồm form đăng ký chờ, danh sách chờ, thẻ đề xuất đếm ngược & hộp thông báo (`T13`); xây dựng giao diện nhân viên để quản lý danh sách chờ, gán ưu tiên & theo dõi offer (`T14`); bổ sung test đồng thời `Promise.all`, chạy lại 14 test cũ và lập bảng truy vết AC → test trong `03-testing-package.md` (`T15`).
+- **Related User Story**: `US-01`, `US-02`, `US-03`, `US-04`, `US-05` (toàn bộ `AC-01.x` → `AC-03.x`)
 
 | Thuộc tính | Đánh giá |
 | --- | --- |
-| **Tasks** | `T13` (UI bệnh nhân) · `T14` (UI nhân viên) · `T15` (Test đồng thời & bảng truy vết AC → test) |
 | **Độ phức tạp** | **Medium–High** (`T13`, `T14` Medium; `T15` High) |
 | **Ước lượng code** | ~400–550 LOC frontend + ~250–350 LOC concurrency test & tài liệu truy vết |
 | **File tác động** | `public/index.html`, `public/js/main.js`, `public/js/views/patient.js`, `public/js/views/staff.js`; `tests/waitlist.test.js`, `03-testing-package.md` |
