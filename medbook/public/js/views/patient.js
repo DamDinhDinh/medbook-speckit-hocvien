@@ -296,6 +296,7 @@ function updateOfferCountdowns(container) {
   if (activeCount === 0) {
     stopOfferCountdown();
   }
+  return activeCount > 0;
 }
 
 export async function loadMyOffers() {
@@ -331,8 +332,8 @@ export async function loadMyOffers() {
         .join("")
     : empty("Hiện chưa có đề xuất khung giờ nào đang chờ phản hồi.");
 
-  updateOfferCountdowns(list);
-  if (pendingOffers.length) {
+  const hasActiveOffer = updateOfferCountdowns(list);
+  if (hasActiveOffer) {
     offerCountdownTimer = window.setInterval(() => updateOfferCountdowns(list), 1000);
   }
 

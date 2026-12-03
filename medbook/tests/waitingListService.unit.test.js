@@ -419,7 +419,7 @@ test("UT-W12 DEF-01/WL-BR-02/US-04: updatePriority bắt buộc priorityReason c
 
   state.entryById = { id: 1, status: "waiting" };
   for (const priority of ["high", "urgent"]) {
-    for (const priorityReason of [undefined, null, "   "]) {
+    for (const priorityReason of [undefined, null, "", "   "]) {
       await assert.rejects(
         () =>
           waitingListService.updatePriority({
@@ -446,4 +446,41 @@ test("UT-W12 DEF-01/WL-BR-02/US-04: updatePriority bắt buộc priorityReason c
     id: 1,
     payload: { priority: "normal", priorityReason: null, updatedBy: 2 },
   });
+});
+
+test("UT-W13 WL-BR-02: từ chối priorityReason không phải chuỗi (400) và patient gửi kèm priorityReason vẫn bị bỏ qua", async () => {
+  for (const invalidReason of [{}, true, 123, ["lý do"]]) {
+    await assert.rejects(
+      () =>
+        waitingListService.createEntry({
+          user: { id: 2, role: "staff" },
+          body: {
+            patientId: 10,
+            specializationId: 1,
+            priority: "urgent",
+            priorityReason: invalidReason,
+          },
+        }),
+      (err) => err.statusCode === 400 && err.message === "Lý do ưu tiên không hợp lệ",
+    );
+  }
+
+  state.entryById = { id: 1, status: "waiting" };
+  await assert.rejects(
+    () =>
+      waitingListService.updatePriority({
+        entryId: 1,
+        user: { id: 2 },
+        body: { priority: "high", priorityReason: { text: "gấp" } },
+      }),
+    (err) => err.statusCode === 400 && err.message === "Lý do ưu tiên không hợp lệ",
+  );
+
+  await waitingListService.createEntry({
+    user: { id: 5, role: "patient", patientId: 10 },
+    body: { specializationId: 1, priority: "normal", priorityReason: "Tự ghi chú" },
+  });
+  assert.equal(state.createCalls.length, 1);
+  assert.equal(state.createCalls[0].priorityReason, null);
+  assert.equal(state.createCalls[0].priorityUpdatedBy, null);
 });

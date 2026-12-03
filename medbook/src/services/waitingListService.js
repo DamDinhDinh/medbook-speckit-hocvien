@@ -15,7 +15,10 @@ const REASON_REQUIRED_PRIORITIES = new Set(["high", "urgent"]);
 
 function normalizePriorityReason(value) {
   if (value === undefined || value === null) return null;
-  const trimmed = String(value).trim();
+  if (typeof value !== "string") {
+    throw httpError(400, "Lý do ưu tiên không hợp lệ");
+  }
+  const trimmed = value.trim();
   return trimmed || null;
 }
 
