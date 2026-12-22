@@ -1,0 +1,24 @@
+ok 1 - HARD-01 AC-21.10: cùng một lịch bị đổi song song sang hai giờ -> chỉ một lần thành công
+ok 2 - HARD-02 RS-BR-06: đổi song song hai lịch của cùng bệnh nhân vào hai giờ chồng nhau -> không tạo trùng
+ok 3 - HARD-03 RS-BR-08 RS-BR-12: chấp nhận đề xuất và đổi tay cùng lúc -> đúng một lịch hoạt động
+ok 4 - HARD-04 RS-BR-13: chấp nhận đề xuất và hủy lịch gốc cùng lúc -> không 500, trạng thái nhất quán
+ok 5 - HARD-05: bấm Chấp nhận hai lần song song -> một 200, một 409
+ok 6 - HARD-06: đặt lịch thường và đổi lịch tranh cùng một giờ -> một người thắng
+ok 7 - HARD-07: 12 thao tác đổi lịch chéo nhau cùng lúc -> không 500, bất biến giữ nguyên
+ok 8 - HARD-08 RS-BR-04: lịch gốc còn dưới ngưỡng báo trước thì không được đề xuất giờ sớm hơn
+not ok 9 - HARD-09 AC-22.9 RS-BR-04: không nhận đăng ký khám sớm khi lịch còn dưới 120 phút
+ok 10 - HARD-10 RS-BR-06: giờ sớm chồng một phần lên chính lịch gốc vẫn được đề xuất và chấp nhận
+ok 11 - HARD-11 RS-BR-07: đổi tự động không tính vào số lần, chuỗi vẫn nhớ lịch gốc
+ok 12 - HARD-12 WL-BR-04: người chờ thường ưu tiên urgent thắng yêu cầu khám sớm đăng ký trước
+ok 13 - HARD-13 RS-BR-10: chọn 'đúng bác sĩ' thì giờ của bác sĩ khác không được đề xuất
+ok 14 - HARD-14 RS-BR-10: hai lịch của cùng người, mỗi lịch một yêu cầu khác mục tiêu
+ok 15 - HARD-15: nhân viên chặn giờ đang đề xuất khám sớm -> thu hồi, lịch gốc nguyên vẹn
+ok 16 - HARD-16: đổi tay đúng vào giờ đang được đề xuất cho chính mình -> thành công
+ok 17 - HARD-17 RS-BR-03: danh sách lựa chọn chỉ chứa giờ đổi được thật
+not ok 18 - HARD-18: dữ liệu vào bẩn luôn trả 400/404, không bao giờ 500
+ok 19 - HARD-19: lịch đã xác nhận đổi xong phải chờ xác nhận lại và đổi được hình thức khám
+ok 20 - HARD-20: migration chạy lại nhiều lần không lỗi; cấu hình sai bị từ chối ngay
+ok 21 - HARD-21 WL-BR-08: sweeper và Chấp nhận cùng lúc trên đề xuất vừa hết hạn -> lịch gốc giữ nguyên
+# tests 21
+# pass 19
+# fail 2

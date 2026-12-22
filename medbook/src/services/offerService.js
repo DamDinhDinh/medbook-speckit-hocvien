@@ -1,4 +1,5 @@
 const config = require("../config/env");
+const policy = require("../config/reschedulePolicy");
 const { getClient } = require("../db/pool");
 const offerRepository = require("../repositories/offerRepository");
 const slotRepository = require("../repositories/slotRepository");
@@ -6,6 +7,7 @@ const waitingListRepository = require("../repositories/waitingListRepository");
 const appointmentRepository = require("../repositories/appointmentRepository");
 const notificationRepository = require("../repositories/notificationRepository");
 const userRepository = require("../repositories/userRepository");
+const rescheduleRepository = require("../repositories/rescheduleRepository");
 const { toInt } = require("../utils/validate");
 const { httpError } = require("../errors");
 
@@ -97,6 +99,23 @@ async function acceptOffer({ offerId, user }) {
       throw httpError(409, "Đề xuất đã hết hạn hoặc không còn hiệu lực");
     }
 
+    // Khóa lịch gốc trước khi khóa slot (thứ tự: offer -> appointment -> slot -> entry).
+    let source = null;
+    if (offer.sourceAppointmentId) {
+      source = await appointmentRepository.findForUpdate(client, offer.sourceAppointmentId);
+      const timing = source
+        ? await rescheduleRepository.checkSwapTiming(client, {
+            fromSlotId: source.slot_id,
+            toSlotId: offer.slotId,
+            noticeMinutes: policy.RESCHEDULE_MIN_NOTICE_MINUTES,
+            timezone: config.APP_TIMEZONE,
+          })
+        : null;
+      if (!source || source.status === "cancelled" || !timing?.isEarlier || !timing?.hasEnoughNotice) {
+        throw httpError(409, "Lịch hẹn gốc không còn đổi được, đề xuất này không còn hiệu lực");
+      }
+    }
+
     const slot = await slotRepository.findForUpdate(client, offer.slotId);
     if (!slot || slot.status !== "available") {
       throw httpError(409, "Khung giờ không còn khả dụng");
@@ -106,6 +125,7 @@ async function acceptOffer({ offerId, user }) {
       patientId: offer.patientId,
       slotId: offer.slotId,
       excludeOfferId: offer.id,
+      excludeAppointmentId: source ? source.id : null,
     });
 
     if (hasConflict) {
@@ -150,6 +170,20 @@ async function acceptOffer({ offerId, user }) {
       throw httpError(409, "Yêu cầu danh sách chờ không còn ở trạng thái chờ phản hồi");
     }
 
+    if (source) {
+      await appointmentRepository.updateStatus(client, source.id, "cancelled");
+      await slotRepository.updateStatus(client, source.slot_id, "available");
+      await rescheduleRepository.create(client, {
+        patientId: offer.patientId,
+        fromAppointmentId: source.id,
+        toAppointmentId: appointment.id,
+        fromSlotId: source.slot_id,
+        toSlotId: offer.slotId,
+        kind: "waitlist",
+        actorUserId: user.id,
+      });
+    }
+
     const slotContext = await offerRepository.findSlotDispatchContext(
       client,
       offer.slotId,
@@ -177,6 +211,7 @@ async function acceptOffer({ offerId, user }) {
     committed = true;
 
     return {
+      ...(source && { releasedSlotId: source.slot_id }),
       offer: {
         id: offer.id,
         status: "accepted",
@@ -192,6 +227,9 @@ async function acceptOffer({ offerId, user }) {
   } catch (error) {
     if (!committed) {
       await client.query("rollback");
+    }
+    if (error.code === "23505" || error.code === "40P01") {
+      throw httpError(409, "Dữ liệu vừa thay đổi, vui lòng thử lại");
     }
     throw error;
   } finally {

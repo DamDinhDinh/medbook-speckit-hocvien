@@ -74,7 +74,7 @@ Mỗi tiêu chí chấp nhận PHẢI có ít nhất một ca kiểm thử trỏ
 ## Ràng buộc kỹ thuật bổ sung
 
 - **Ngăn xếp cố định:** Node.js 20, Express 4, PostgreSQL 16, giao diện frontend HTML/CSS/JavaScript thuần (ES module, không framework, không bước build).
-- **Xác thực và kiểm tra quyền sở hữu:** Xác thực hiện tại là xác thực demo có chủ ý yếu (header chứa mã người dùng, có thể giả mạo) và KHÔNG ĐƯỢC thay thế bằng cơ chế xác thực thật trong phạm vi bài tập. Bù lại, mọi kiểm tra quyền sở hữu dữ liệu (ví dụ: bản ghi có thuộc về người đang gọi hay không) PHẢI được thực hiện ở tầng service, KHÔNG ĐƯỢC dựa vào vai trò hay tin cậy header ở tầng ngoài.
+- **Xác thực và kiểm tra quyền sở hữu:** Hệ thống có hai chế độ (ADR-008): `AUTH_MODE=secure` là xác thực thật (mật khẩu băm, mã 2 bước, phiên thu hồi được) và PHẢI là chế độ khi chạy bằng Docker; `AUTH_MODE=demo` giữ header giả lập cho hợp đồng và test cũ, KHÔNG ĐƯỢC dùng với dữ liệu thật. Trong cả hai chế độ, mọi kiểm tra quyền sở hữu dữ liệu (ví dụ: bản ghi có thuộc về người đang gọi hay không) PHẢI được thực hiện ở tầng service, KHÔNG ĐƯỢC dựa vào vai trò hay tin cậy header ở tầng ngoài.
 - **Thông báo lỗi an toàn:** Thông báo lỗi trả về cho người dùng PHẢI viết bằng tiếng Việt, ngắn gọn, rõ ràng, và KHÔNG ĐƯỢC làm lộ câu lệnh SQL, tên bảng, cấu trúc cơ sở dữ liệu hay dấu vết kỹ thuật (stack trace).
 - **Khởi tạo và seed dữ liệu idempotent:** Script khởi tạo schema và nạp dữ liệu mẫu PHẢI chạy lại được nhiều lần liên tiếp mà không phát sinh lỗi, và KHÔNG BAO GIỜ được ghi đè dữ liệu do người dùng hoặc các phiên chạy trước đã tạo ra.
 
@@ -99,4 +99,6 @@ Mỗi tiêu chí chấp nhận PHẢI có ít nhất một ca kiểm thử trỏ
   - `PATCH`: Làm rõ câu chữ, sửa lỗi chính tả hoặc tinh chỉnh phi ngữ nghĩa.
 - Mọi sửa đổi Constitution PHẢI cập nhật `Version`, `Last Amended` theo định dạng `YYYY-MM-DD` và ghi nhận tóm tắt thay đổi.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-11-25
+**Version**: 2.0.0 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-12-22
+
+**2.0.0**: định nghĩa lại ràng buộc xác thực theo yêu cầu của chủ dự án (ADR-008).

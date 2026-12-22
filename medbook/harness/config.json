@@ -1,0 +1,53 @@
+{
+  "runtimeDependencies": [
+    "express",
+    "pg"
+  ],
+  "specs": [
+    {
+      "spec": "specs/002-smart-reschedule/spec.md",
+      "tests": [
+        "tests/reschedule.test.js",
+        "tests/reschedule.hard.test.js"
+      ]
+    },
+    {
+      "spec": "specs/003-secure-auth/spec.md",
+      "tests": [
+        "tests/auth.test.js",
+        "tests/auth.hard.test.js"
+      ]
+    }
+  ],
+  "frozenTests": [
+    "tests/api.test.js",
+    "tests/envConfig.unit.test.js",
+    "tests/frontendWaitlist.unit.test.js",
+    "tests/notificationService.unit.test.js",
+    "tests/offerEngine.unit.test.js",
+    "tests/offerRoutesHooks.unit.test.js",
+    "tests/offerService.unit.test.js",
+    "tests/offerSweeper.unit.test.js",
+    "tests/slotHoldAndUpdate.unit.test.js",
+    "tests/waitingListRepository.unit.test.js",
+    "tests/waitingListService.unit.test.js",
+    "tests/waitlist.test.js",
+    "tests/waitlistMigration.unit.test.js",
+    "tests/reschedule.test.js",
+    "tests/reschedule.hard.test.js"
+  ],
+  "knownLayerDebt": [
+    "src/routes/doctors.routes.js"
+  ],
+  "safeSqlInterpolations": {
+    "src/repositories/doctorRepository.js": [
+      "q"
+    ],
+    "src/repositories/userRepository.js": [
+      "publicUserColumns"
+    ],
+    "src/repositories/waitingListRepository.js": [
+      "leadMinutes"
+    ]
+  }
+}

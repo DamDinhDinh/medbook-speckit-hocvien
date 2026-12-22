@@ -1,6 +1,7 @@
 const express = require("express");
 const appointmentService = require("../services/appointmentService");
 const offerEngine = require("../services/offerEngine");
+const rescheduleService = require("../services/rescheduleService");
 const { demoAuth } = require("../middleware/demoAuth");
 const { requireRole } = require("../middleware/requireRole");
 
@@ -50,6 +51,13 @@ router.post("/appointments/:id/cancel", demoAuth, async (req, res, next) => {
       user: req.user,
     });
     if (appointment?.slotId) {
+      // RS-BR-13: đóng yêu cầu khám sớm của lịch vừa hủy, mời người kế tiếp cho giờ bị thu hồi.
+      try {
+        const revokedSlotId = await rescheduleService.closeEarlierRequests(appointment.id);
+        if (revokedSlotId) await offerEngine.onSlotBecameAvailable(revokedSlotId);
+      } catch (cleanupError) {
+        console.error("closeEarlierRequests failed after cancel:", cleanupError);
+      }
       try {
         await offerEngine.onSlotBecameAvailable(appointment.slotId);
       } catch (engineError) {

@@ -59,7 +59,8 @@ export async function loadStaffAppointments() {
           ${
             item.status === "cancelled"
               ? ""
-              : `<button class="btn btn--danger btn--sm" data-cancel="${escapeHtml(item.id)}">Hủy</button>`
+              : `<button class="btn btn--quiet btn--sm" data-move="${escapeHtml(item.id)}">Đổi giờ</button>
+                 <button class="btn btn--danger btn--sm" data-cancel="${escapeHtml(item.id)}">Hủy</button>`
           }
         </span>
       `,

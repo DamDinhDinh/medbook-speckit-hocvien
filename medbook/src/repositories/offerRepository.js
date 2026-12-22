@@ -119,7 +119,9 @@ async function findByIdForUpdate(client, offerId) {
        appointment_id as "appointmentId",
        status,
        expires_at as "expiresAt",
-       (expires_at > now()) as "isNotExpired"
+       (expires_at > now()) as "isNotExpired",
+       (select w.source_appointment_id from waiting_list_entries w
+         where w.id = appointment_offers.waiting_entry_id) as "sourceAppointmentId"
      from appointment_offers
      where id = $1
      for update`,
@@ -128,7 +130,7 @@ async function findByIdForUpdate(client, offerId) {
   return result.rows[0] || null;
 }
 
-async function hasPatientScheduleConflict(client, { patientId, slotId, excludeOfferId }) {
+async function hasPatientScheduleConflict(client, { patientId, slotId, excludeOfferId = 0, excludeAppointmentId = null }) {
   const result = await client.query(
     `select (
        exists (
@@ -138,6 +140,7 @@ async function hasPatientScheduleConflict(client, { patientId, slotId, excludeOf
          join slots s2 on s2.id = a.slot_id
          where a.patient_id = $1
            and a.status in ('booked', 'confirmed')
+           and ($4::int is null or a.id <> $4)
            and s2.date = s1.date
            and s2.start_time < s1.end_time
            and s2.end_time > s1.start_time
@@ -156,7 +159,7 @@ async function hasPatientScheduleConflict(client, { patientId, slotId, excludeOf
            and s3.end_time > s1.start_time
        )
      ) as "hasConflict"`,
-    [patientId, slotId, excludeOfferId],
+    [patientId, slotId, excludeOfferId, excludeAppointmentId],
   );
   return Boolean(result.rows[0]?.hasConflict);
 }
@@ -269,7 +272,11 @@ async function listByPatient({ patientId, status }) {
        to_char(s.date, 'YYYY-MM-DD') as date,
        to_char(s.start_time, 'HH24:MI') as "startTime",
        to_char(s.end_time, 'HH24:MI') as "endTime",
-       w.preferred_type as "preferredType"
+       w.preferred_type as "preferredType",
+       w.source_appointment_id as "sourceAppointmentId",
+       (select to_char(os.date, 'DD/MM/YYYY') || ' ' || to_char(os.start_time, 'HH24:MI')
+          from appointments oa join slots os on os.id = oa.slot_id
+         where oa.id = w.source_appointment_id) as "replacesLabel"
      from appointment_offers o
      join slots s on s.id = o.slot_id
      join doctors d on d.id = s.doctor_id

@@ -137,7 +137,9 @@ export async function loadMyAppointments() {
           ${
             item.status === "cancelled"
               ? ""
-              : `<button class="btn btn--danger btn--sm" data-cancel="${escapeHtml(item.id)}">Hủy</button>`
+              : `<button class="btn btn--quiet btn--sm" data-move="${escapeHtml(item.id)}">Đổi giờ</button>
+                 <button class="btn btn--quiet btn--sm" data-earlier="${escapeHtml(item.id)}">Khám sớm hơn</button>
+                 <button class="btn btn--danger btn--sm" data-cancel="${escapeHtml(item.id)}">Hủy</button>`
           }
         </span>
       `,
@@ -239,7 +241,7 @@ export async function loadMyWaitingList() {
                 </p>
                 <p class="rail-meta">
                   ${escapeHtml(labels[entry.preferredType] || entry.preferredType)} ·
-                  <span class="mono">${escapeHtml(formatDateRange(entry.desiredDateFrom, entry.desiredDateTo))}</span>
+                  <span class="mono">${escapeHtml(formatDateRange(entry.desiredDateFrom, entry.desiredDateTo))}</span>${entry.sourceAppointmentId ? " · <b>Khám sớm hơn lịch đang giữ</b>" : ""}
                 </p>
               </div>
               <div class="rail-actions">
@@ -319,7 +321,8 @@ export async function loadMyOffers() {
               <p class="rail-meta">
                 <span class="mono">${escapeHtml(offer.date)} ${escapeHtml(offer.startTime)}–${escapeHtml(offer.endTime)}</span>
                 · Phòng ${escapeHtml(offer.room)} · ${escapeHtml(labels[offer.preferredType] || offer.preferredType)}
-              </p>
+              </p>${offer.replacesLabel ? `
+              <p class="rail-meta"><b>Thay cho lịch ${escapeHtml(offer.replacesLabel)}</b> (lịch cũ chỉ hủy khi bạn chấp nhận)</p>` : ""}
             </div>
             <div class="rail-actions">
               <span class="chip chip--pending offer-countdown num">Còn --:--</span>

@@ -23,12 +23,21 @@ services:
       PORT: 4300
       DATABASE_URL: postgres://medbook:medbook@db:5432/medbook
       DEMO_AUTH_ENABLED: "true"
+      AUTH_MODE: secure
+      # Chỉ để demo trên máy cá nhân: hiện mã xác nhận ngay trên màn hình.
+      DEV_MAILBOX: "true"
+      # Mật khẩu thử nghiệm của 8 tài khoản mẫu và khóa HMAC cho bản demo.
+      SEED_PASSWORD: "Demo#Clinic2026"
+      AUTH_SECRET: "local-demo-only-secret-change-me"
       OFFER_TTL_MINUTES: 15
       OFFER_MIN_LEAD_MINUTES: 30
       OFFER_SWEEP_INTERVAL_MS: 15000
       APP_TIMEZONE: Asia/Ho_Chi_Minh
+      RESCHEDULE_MIN_NOTICE_MINUTES: 120
+      RESCHEDULE_MAX_PER_APPOINTMENT: 2
     ports:
-      - "4300:4300"
+      # Chỉ mở cho máy này vì hộp thư demo lộ mã xác nhận.
+      - "127.0.0.1:4300:4300"
     depends_on:
       db:
         condition: service_healthy

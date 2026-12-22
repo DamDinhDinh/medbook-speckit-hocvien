@@ -32,10 +32,18 @@ router.get("/offers", demoAuth, requireRole("staff"), async (req, res, next) => 
 
 router.post("/offers/:id/accept", demoAuth, requireRole("patient"), async (req, res, next) => {
   try {
-    const data = await offerService.acceptOffer({
+    const { releasedSlotId, ...data } = await offerService.acceptOffer({
       offerId: req.params.id,
       user: req.user,
     });
+    if (releasedSlotId) {
+      // RS-BR-09: lấp chỗ dây chuyền.
+      try {
+        await offerEngine.onSlotBecameAvailable(releasedSlotId);
+      } catch (engineError) {
+        console.error("offerEngine.onSlotBecameAvailable failed after swap:", engineError);
+      }
+    }
     res.json({ data });
   } catch (error) {
     if (error.dispatchSlotId) {

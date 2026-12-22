@@ -1,0 +1,18 @@
+ok 1 - HARD-A01 SA-BR-07: 20 lần dò mật khẩu song song vẫn bị khóa đúng ngưỡng
+ok 2 - HARD-A02 SA-BR-05: 30 lần đoán mã song song chỉ được tính 5 lần
+ok 3 - HARD-A03 SA-BR-05: gửi mã đúng 10 lần song song chỉ tạo một phiên
+ok 4 - HARD-A04 SA-BR-06: 10 yêu cầu mã song song chỉ một lần được gửi
+not ok 5 - HARD-A05 SA-BR-05: xin mã mới liên tục không được cấp thêm lượt đoán vô hạn
+ok 6 - HARD-A06: mã của luồng này không dùng được cho luồng khác; mã cũ chết khi có mã mới
+ok 7 - HARD-A07 SA-BR-03: mật khẩu mới yếu không đốt mất mã đặt lại
+ok 8 - HARD-A08: kiểu dữ liệu độc, SQL injection, JSON hỏng, body quá lớn không gây 500
+not ok 9 - HARD-A09: JSON sai cú pháp trả 400, không lộ chi tiết
+ok 10 - HARD-A10 SA-BR-10: token sửa một ký tự, hết hạn hoặc sai định dạng đều 401
+ok 11 - HARD-A11: hai người cùng đăng ký một email, chỉ một tài khoản được tạo
+ok 12 - HARD-A12: email không phân biệt hoa thường và khoảng trắng
+ok 13 - HARD-A13 RS-BR-01: tài khoản mới không đụng được dữ liệu người khác
+ok 14 - HARD-A14 SA-BR-12 SA-BR-14: giới hạn theo IP và header bảo mật
+ok 15 - HARD-A15: cấu hình sai bị từ chối ngay khi khởi động
+# tests 15
+# pass 13
+# fail 2

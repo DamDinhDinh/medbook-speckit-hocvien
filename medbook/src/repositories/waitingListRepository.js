@@ -5,7 +5,11 @@ const DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh";
 // WL-BR-03/04/10: chọn tối đa 1 ứng viên phù hợp nhất cho slot. Chỉ đọc, không khóa.
 // slots.date + start_time là giờ địa phương không kèm múi giờ -> quy đổi bằng `at time zone $3`.
 // `client` tùy chọn để T06 gọi trong transaction của nó.
-async function findBestCandidateForSlot(slotId, leadMinutes, { client, timezone = DEFAULT_TIMEZONE } = {}) {
+async function findBestCandidateForSlot(
+  slotId,
+  leadMinutes,
+  { client, timezone = DEFAULT_TIMEZONE } = {},
+) {
   // null/undefined làm điều kiện lead time thành NULL (luôn rỗng, im lặng); số âm cho phép slot đã qua giờ.
   if (!Number.isInteger(leadMinutes) || leadMinutes < 0) {
     throw new TypeError(`leadMinutes phải là số nguyên >= 0, nhận: ${leadMinutes}`);
@@ -35,6 +39,7 @@ async function findBestCandidateForSlot(slotId, leadMinutes, { client, timezone 
         join slots s2 on s2.id = a.slot_id
         where a.patient_id = w.patient_id
           and a.status in ('booked', 'confirmed')
+          and a.id is distinct from w.source_appointment_id
           and s2.date = s.date
           and s2.start_time < s.end_time
           and s2.end_time > s.start_time
@@ -48,6 +53,18 @@ async function findBestCandidateForSlot(slotId, leadMinutes, { client, timezone 
           and s3.date = s.date
           and s3.start_time < s.end_time
           and s3.end_time > s.start_time
+      )
+      and (w.source_appointment_id is null or exists (
+        select 1 from appointments src
+        join slots ss on ss.id = src.slot_id
+        where src.id = w.source_appointment_id
+          and src.status in ('booked', 'confirmed')
+          and (s.date + s.start_time) < (ss.date + ss.start_time)
+          and (ss.date + ss.start_time) at time zone $3 >= now() + coalesce(nullif(current_setting('medbook.reschedule_notice_minutes', true), ''), '120')::int * interval '1 minute'
+      ))
+      and not exists (
+        select 1 from appointment_reschedules r
+        where r.patient_id = w.patient_id and r.from_slot_id = s.id
       )
     order by
       case w.priority when 'urgent' then 1 when 'high' then 2 else 3 end asc,
@@ -75,6 +92,7 @@ function waitingListSelect(where = "", orderBy = "") {
       to_char(w.desired_date_to, 'YYYY-MM-DD') as "desiredDateTo",
       w.priority,
       w.priority_reason as "priorityReason",
+      w.source_appointment_id as "sourceAppointmentId",
       w.status,
       w.created_at as "createdAt"
     from waiting_list_entries w
@@ -101,6 +119,7 @@ async function findByIdForUpdate(client, id) {
        doctor_id as "doctorId",
        preferred_type as "preferredType",
        priority,
+       source_appointment_id as "sourceAppointmentId",
        status
      from waiting_list_entries
      where id = $1
@@ -121,6 +140,7 @@ async function create({
   priorityReason = null,
   priorityUpdatedBy = null,
   createdByUserId,
+  sourceAppointmentId = null,
 }) {
   const rows = await query(
     `insert into waiting_list_entries (
@@ -135,9 +155,10 @@ async function create({
        priority_updated_by,
        priority_updated_at,
        status,
-       created_by_user_id
+       created_by_user_id,
+       source_appointment_id
      )
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9::integer, case when $9::integer is not null then now() else null end, 'waiting', $10)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9::integer, case when $9::integer is not null then now() else null end, 'waiting', $10, $11)
      returning id`,
     [
       patientId,
@@ -150,6 +171,7 @@ async function create({
       priorityReason,
       priorityUpdatedBy,
       createdByUserId,
+      sourceAppointmentId,
     ],
   );
   return findById(rows[0].id);
@@ -202,6 +224,12 @@ async function updatePriority(id, { priority, priorityReason = null, updatedBy }
   return rows[0] ? findById(rows[0].id) : null;
 }
 
+async function findActiveBySourceAppointment(appointmentId, client = null) {
+  const sql = waitingListSelect("where w.source_appointment_id = $1 and w.status in ('waiting', 'offered')");
+  const rows = client ? (await client.query(sql, [appointmentId])).rows : await query(sql, [appointmentId]);
+  return rows[0] || null;
+}
+
 async function updateStatusConditional(client, id, expectedStatuses, nextStatus) {
   const statuses = Array.isArray(expectedStatuses) ? expectedStatuses : [expectedStatuses];
   const result = await client.query(
@@ -218,6 +246,7 @@ module.exports = {
   findBestCandidateForSlot,
   findById,
   findByIdForUpdate,
+  findActiveBySourceAppointment,
   create,
   listByPatient,
   listForStaff,

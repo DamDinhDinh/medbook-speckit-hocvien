@@ -1,0 +1,73 @@
+/* Lớp giao diện mới, nạp sau styles.css và chỉ đổi token + trang trí. */
+:root {
+  --r-md: 10px;
+  --r-lg: 18px;
+  --bg: #f3f6fb;
+  --brand: #2456d6;
+  --brand-2: #1a42a8;
+  --brand-tint: #e9efff;
+  --brand-line: #c3d2fb;
+  --line: #e3e9f4;
+  --shadow-card: 0 1px 2px rgb(16 32 80 / 0.05), 0 12px 32px -20px rgb(16 32 80 / 0.35);
+}
+:root[data-theme="dark"] {
+  --brand: #7aa2ff;
+  --brand-2: #a3bfff;
+  --brand-tint: #17244a;
+  --brand-line: #2b407a;
+  --on-brand: #081230;
+}
+
+.tab-off { display: none !important; }
+.cols--single { grid-template-columns: minmax(0, 1fr) !important; }
+
+/* Thanh bên tối */
+.side { background: linear-gradient(180deg, #0c1a3d, #122a63); border-right: 0; color: #dbe5ff; }
+.side .brand-name strong, .side .who h2 { color: #fff; }
+.side .brand-name span, .side .who-mail { color: #9fb2e3; }
+.side .who { background: rgb(255 255 255 / 0.07); border-color: rgb(255 255 255 / 0.12); }
+.side .nav button { color: #b9c8ee; padding-block: 0.65rem; }
+.side .nav button:hover { background: rgb(255 255 255 / 0.08); color: #fff; }
+.side .nav button.active { background: #fff; color: #1a42a8; box-shadow: 0 8px 20px -12px #000; }
+.side .side-foot .btn { background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.16); color: #eaf0ff; }
+
+/* Thẻ */
+.main .panel { border-radius: var(--r-lg); box-shadow: var(--shadow-card); }
+.topbar h1 { letter-spacing: -0.02em; }
+.statbar { gap: 1rem; background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; }
+.statbar > div { background: var(--surface); border: 1px solid var(--line) !important; border-top: 4px solid var(--brand) !important; border-radius: 14px; padding: 1rem 1.25rem; box-shadow: var(--shadow-card); }
+.btn--primary { box-shadow: 0 8px 18px -10px var(--brand); }
+
+/* Đăng nhập */
+.auth-brandside { background: linear-gradient(150deg, #0c1a3d 0%, #1a3f9e 60%, #2f6fe0 100%); color: #fff; border: 0; }
+.auth-brandside .brand-name strong, .auth-brandside .auth-copy h1, .auth-brandside .auth-facts dd { color: #fff; }
+.auth-brandside .brand-name span, .auth-brandside .eyebrow, .auth-brandside .lede, .auth-brandside .auth-facts dt { color: #c5d5ff; }
+.auth-brandside .rail--preview .rail-card { color: var(--ink); }
+.auth-brandside .rail--preview .rail-time, .auth-brandside .rail--preview .rail-time b, .auth-brandside .rail--preview .rail-time i { color: #dbe5ff; }
+.auth-brandside .auth-facts { border-color: rgb(255 255 255 / 0.2); }
+.secure-mode .auth-facts { display: none; }
+.auth-card { width: min(26rem, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-card); padding: 1.5rem; display: grid; gap: 1.25rem; }
+.auth-card .auth-form { width: 100%; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface-3); border-radius: 12px; }
+.auth-tabs button { border: 0; background: none; padding: 0.55rem; border-radius: 9px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+.auth-tabs button.active { background: var(--surface); color: var(--brand); box-shadow: var(--shadow-1); }
+.code-input { font-family: var(--font-mono); font-size: 1.8rem !important; letter-spacing: 0.6em; text-align: center; }
+.auth-error { background: var(--bad-tint); color: var(--bad); border: 1px solid var(--bad-line); border-radius: var(--r-md); padding: 0.6rem 0.75rem; font-size: var(--text-sm); }
+.auth-links { display: flex; justify-content: center; }
+.link { border: 0; background: none; color: var(--brand); font: inherit; cursor: pointer; text-decoration: underline; }
+.strength { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.strength span { height: 5px; border-radius: 3px; background: var(--line); }
+.strength span.on { background: var(--brand); }
+.mail { margin-top: 0.5rem; border: 1px dashed var(--brand-line); background: var(--brand-tint); border-radius: var(--r-md); padding: 0.75rem; font-size: var(--text-sm); }
+
+/* Trang bảo mật */
+#securityView .newslot { border: 0; }
+
+@media (max-width: 900px) {
+  .side { height: auto; position: static; }
+}
+
+/* Thẻ lịch: nút xuống dòng thay vì đè lên chữ. */
+.main .rail-card { flex-wrap: wrap; }
+.main .rail-card .rail-main { flex: 1 1 15rem; }
+#sessionList, #eventList { padding: 0 1.25rem 1.25rem; }
