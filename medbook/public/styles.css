@@ -1409,3 +1409,10 @@ select {
   border-color: var(--line);
   color: var(--ink-2);
 }
+
+/* 002-smart-reschedule */
+.move-dialog { width: min(560px, 92vw); max-height: 80vh; overflow: auto; margin: auto; color: inherit; }
+.move-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.move-dialog .waitlist-item { gap: 12px; }
+#myAppointments .rail-card, #staffAppointments .rail-card { flex-wrap: wrap; }
+.move-dialog:not([open]) { display: none; }

@@ -1,0 +1,17 @@
+{
+  "tests/api.test.js": "8389f288d51f032869b99c782b1fece00aed2afc01be1e334f9490b3e9c6f8c9",
+  "tests/envConfig.unit.test.js": "44c869518f937e71e585c822180818aa7fe28d4bc9bdbf0923162da6caa600dd",
+  "tests/frontendWaitlist.unit.test.js": "3121299e28c48690b273e0365eadfd72f3f87d7efc98471dfad2f3bf9e524373",
+  "tests/notificationService.unit.test.js": "213a93d93a1af4093a8b543cab166991e3b5d793631248410ddf89d4793e7a4b",
+  "tests/offerEngine.unit.test.js": "184b54fd6c97a84ea90298818ecee661c3c93373c0c4a4a5e651ec7952be1975",
+  "tests/offerRoutesHooks.unit.test.js": "e31b8e8797f7c6c69396d1a84ebd42799443c66d691cc4d0171ab1d746f8ed7b",
+  "tests/offerService.unit.test.js": "c2af1d1fcc63bee39aad5302a6f9ed51aeb5cc3af09b32473a937991951e317d",
+  "tests/offerSweeper.unit.test.js": "8e06e2e0f04f876f7113986339f74e3d6e4d19e8ceb2f79e4a182f42108a47b5",
+  "tests/slotHoldAndUpdate.unit.test.js": "7156c2c6357ffeb00899a65d200b3f040454b19e2001ff673fd0c108f3ee1788",
+  "tests/waitingListRepository.unit.test.js": "3d27cb734f9ac6c1399c3b14e5a3cef2a9917989151e0e6894fae8cf15c468e4",
+  "tests/waitingListService.unit.test.js": "ea1ad41ff1b3dd9af14a07f9a533aef014ec3c2d4bbe2d5240ad9c6400f12801",
+  "tests/waitlist.test.js": "59b3ba0c89bce982b2d7a589c9579e59ff6408a2c20ba6fb68156b0611747662",
+  "tests/waitlistMigration.unit.test.js": "f85775f5c9534c5fd34dea4c551655dc0f9a7a99dacd4c3210b9dae3c40b5033",
+  "tests/reschedule.test.js": "40acad46de9d1fec06d6d27d066cf9c06b5e9e921ac43e2309b046cca84778c3",
+  "tests/reschedule.hard.test.js": "86145fd93652a50c79f0dc79f22e7c212fb329bdac5f26ec667d89bff109b174"
+}

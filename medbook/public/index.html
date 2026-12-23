@@ -7,15 +7,8 @@
     <meta name="color-scheme" content="light" />
     <title>MedBook — Lịch khám</title>
     <link rel="stylesheet" href="/styles.css" />
-    <script>
-      // Đặt theme trước khi vẽ để không bị chớp màu khi tải trang.
-      (function () {
-        var saved = localStorage.getItem("medbookTheme");
-        if (saved === "light" || saved === "dark") {
-          document.documentElement.setAttribute("data-theme", saved);
-        }
-      })();
-    </script>
+    <link rel="stylesheet" href="/theme.css" />
+    <script src="/js/theme-boot.js"></script>
   </head>
   <body>
     <!-- ────────────────────────────  ĐĂNG NHẬP  ──────────────────────────── -->
@@ -210,6 +203,16 @@
             <div id="myAppointments" class="rail-wrap"></div>
           </section>
 
+          <section class="panel">
+            <header class="panel-head">
+              <div>
+                <h2>Lịch sử đổi lịch</h2>
+                <p>Ai đổi, từ giờ nào sang giờ nào, đổi tay hay tự động.</p>
+              </div>
+            </header>
+            <div id="myReschedules" class="waitlist-list"></div>
+          </section>
+
           <div class="cols">
             <section id="patientWaitlistPanel" class="panel">
               <header class="panel-head">
@@ -322,6 +325,16 @@
               <div id="manageSlots" class="rail-wrap"></div>
             </section>
           </div>
+
+<section class="panel">
+            <header class="panel-head">
+              <div>
+                <h2>Lịch sử đổi lịch</h2>
+                <p>Ai đổi, từ giờ nào sang giờ nào, đổi tay hay tự động.</p>
+              </div>
+            </header>
+            <div id="staffReschedules" class="waitlist-list"></div>
+          </section>
 
           <section id="staffWaitlistPanel" class="panel">
             <header class="panel-head">
@@ -439,11 +452,50 @@
             </section>
           </div>
         </section>
+        <section id="securityView" class="view hidden">
+          <div class="cols">
+            <section class="panel">
+              <header class="panel-head"><div><h2>Đổi mật khẩu</h2><p>Các phiên khác sẽ bị đăng xuất.</p></div></header>
+              <form id="passwordForm" class="newslot">
+                <label class="field"><span class="field-label">Mật khẩu hiện tại</span>
+                  <input name="currentPassword" type="password" autocomplete="current-password" required /></label>
+                <label class="field"><span class="field-label">Mật khẩu mới</span>
+                  <input name="newPassword" type="password" autocomplete="new-password" required /></label>
+                <button type="submit" class="btn btn--primary btn--block">Đổi mật khẩu</button>
+              </form>
+            </section>
+            <section class="panel">
+              <header class="panel-head">
+                <div><h2>Phiên đăng nhập</h2><p>Thiết bị đang dùng tài khoản này.</p></div>
+                <button type="button" class="btn btn--danger btn--sm" data-logout-all>Đăng xuất mọi nơi</button>
+              </header>
+              <div id="sessionList" class="waitlist-list"></div>
+            </section>
+          </div>
+          <section class="panel">
+            <header class="panel-head"><div><h2 id="eventTitle">Hoạt động</h2><p>Không ghi mật khẩu, mã hay token.</p></div></header>
+            <div id="eventList" class="waitlist-list"></div>
+          </section>
+        </section>
       </main>
     </div>
 
+    <dialog id="moveDialog" class="panel move-dialog">
+      <header class="panel-head">
+        <div>
+          <h2>Đổi giờ khám</h2>
+          <p>Lịch cũ chỉ được hủy khi giờ mới đặt thành công.</p>
+        </div>
+        <button type="button" class="btn btn--quiet" data-move-close>Đóng</button>
+      </header>
+      <div id="moveOptions" class="waitlist-list"></div>
+    </dialog>
+
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+    <script type="module" src="/js/shell.js"></script>
+    <script type="module" src="/js/auth.js"></script>
     <script type="module" src="/js/main.js"></script>
+    <script type="module" src="/js/views/reschedule.js"></script>
   </body>
 </html>

@@ -3,6 +3,11 @@ const { pool } = require("./pool");
 async function resetData() {
   await pool.query(`
     truncate table
+      appointment_reschedules,
+      auth_challenges,
+      auth_sessions,
+      auth_events,
+      mail_outbox,
       notifications,
       appointment_offers,
       waiting_list_entries,

@@ -1,9 +1,14 @@
 const { Pool } = require("pg");
+const policy = require("../config/reschedulePolicy");
 
 const DATABASE_URL =
   process.env.DATABASE_URL || "postgres://medbook:medbook@localhost:55432/medbook";
 
-const pool = new Pool({ connectionString: DATABASE_URL });
+// Truy vấn ghép đọc ngưỡng này bằng current_setting() (RS-BR-04).
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  options: `-c medbook.reschedule_notice_minutes=${policy.RESCHEDULE_MIN_NOTICE_MINUTES}`,
+});
 
 async function query(sql, params = []) {
   const result = await pool.query(sql, params);

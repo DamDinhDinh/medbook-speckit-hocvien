@@ -342,3 +342,8 @@ Những điều dưới đây là **cố ý**, đã ghi lý do trong [ADR](./doc
 - Không có JWT, refresh token, đặt lại mật khẩu, tự đăng ký
 
 Danh sách nợ kỹ thuật thật (khác với các mục trên) nằm ở cuối [`doc/data-model.md`](./doc/data-model.md#8-hạn-chế-đã-biết).
+
+## Đăng nhập an toàn (003-secure-auth)
+
+`docker compose up -d --build` chạy với `AUTH_MODE=secure`: mật khẩu rồi mã 6 số. Mật khẩu tài khoản mẫu là `SEED_PASSWORD` trong `docker-compose.yml`; mã lấy ở nút "Mở hộp thư demo".
+Chạy `npm start` không đặt `AUTH_MODE` vẫn là chế độ demo cũ. Chi tiết: `specs/003-secure-auth/`, `doc/adr/008-secure-auth.md`.

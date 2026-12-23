@@ -122,6 +122,82 @@ async function migrate() {
     create index if not exists idx_notifications_user_created
       on notifications (user_id, is_read, created_at desc);
 
+    -- 002-smart-reschedule: chỉ thêm, không sửa cấu trúc cũ.
+    alter table waiting_list_entries
+      add column if not exists source_appointment_id integer references appointments(id);
+
+    create unique index if not exists one_active_earlier_request_per_appointment
+      on waiting_list_entries (source_appointment_id)
+      where status in ('waiting', 'offered') and source_appointment_id is not null;
+
+    create table if not exists appointment_reschedules (
+      id serial primary key,
+      patient_id integer not null references patients(id),
+      root_appointment_id integer not null references appointments(id),
+      from_appointment_id integer not null references appointments(id),
+      to_appointment_id integer not null references appointments(id),
+      from_slot_id integer not null references slots(id),
+      to_slot_id integer not null references slots(id),
+      kind varchar(20) not null check (kind in ('manual', 'waitlist')),
+      actor_user_id integer not null references users(id),
+      reason text,
+      created_at timestamptz not null default now()
+    );
+
+    create index if not exists idx_reschedules_to_appointment
+      on appointment_reschedules (to_appointment_id);
+
+    -- 003-secure-auth
+    alter table users add column if not exists password_hash text;
+    alter table users add column if not exists failed_logins integer not null default 0;
+    alter table users add column if not exists locked_until timestamptz;
+
+    create unique index if not exists one_account_per_email on users (lower(email));
+
+    create table if not exists auth_challenges (
+      id varchar(36) primary key,
+      purpose varchar(20) not null check (purpose in ('login', 'register', 'reset')),
+      email varchar(150) not null,
+      user_id integer references users(id),
+      code_hash char(64) not null,
+      payload jsonb,
+      attempts integer not null default 0,
+      expires_at timestamptz not null,
+      consumed_at timestamptz,
+      created_at timestamptz not null default now()
+    );
+
+    create index if not exists idx_auth_challenges_email
+      on auth_challenges (email, purpose, created_at desc);
+
+    create table if not exists auth_sessions (
+      id serial primary key,
+      user_id integer not null references users(id),
+      token_hash char(64) unique not null,
+      ip varchar(64),
+      user_agent varchar(200),
+      created_at timestamptz not null default now(),
+      expires_at timestamptz not null,
+      revoked_at timestamptz
+    );
+
+    create table if not exists auth_events (
+      id serial primary key,
+      user_id integer references users(id),
+      email varchar(150),
+      event varchar(40) not null,
+      ip varchar(64),
+      created_at timestamptz not null default now()
+    );
+
+    create table if not exists mail_outbox (
+      id serial primary key,
+      email varchar(150) not null,
+      subject varchar(200) not null,
+      body text not null,
+      created_at timestamptz not null default now()
+    );
+
   `);
 }
 

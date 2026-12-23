@@ -1,3 +1,4 @@
+const authPolicy = require("../config/authPolicy");
 const userRepository = require("../repositories/userRepository");
 const { toInt } = require("../utils/validate");
 const { httpError } = require("../errors");
@@ -9,11 +10,14 @@ function stripPrivateUserFields(user) {
   return publicUser;
 }
 
+// SA-BR-01: chế độ secure không công bố tài khoản và không cho đăng nhập demo.
 async function listDemoUsers() {
+  if (authPolicy.AUTH_MODE === "secure") return [];
   return userRepository.listDemoUsers();
 }
 
 async function login({ email, password }) {
+  if (authPolicy.AUTH_MODE === "secure") throw httpError(403, "Đăng nhập demo đã bị tắt");
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const demoPassword = String(password || "");
   if (!normalizedEmail || !demoPassword) {

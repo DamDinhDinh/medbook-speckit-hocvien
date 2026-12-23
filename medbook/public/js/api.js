@@ -37,8 +37,16 @@ export async function api(path, options = {}) {
     ...(options.headers || {}),
   };
   if (state.user) headers["X-Demo-User-Id"] = String(state.user.id);
+  const token = globalThis.sessionStorage?.getItem("medbookToken");
+  if (token) headers.Authorization = `Bearer ${token}`;
   const response = await fetch(path, { ...options, headers });
   const payload = await response.json().catch(() => ({}));
+  // Phiên bị thu hồi hoặc hết hạn: quay về màn hình đăng nhập.
+  if (response.status === 401 && token) {
+    globalThis.sessionStorage.removeItem("medbookToken");
+    globalThis.localStorage.removeItem("medbookUserId");
+    globalThis.location.reload();
+  }
   if (!response.ok) throw new Error(payload.error || "Có lỗi xảy ra");
   return payload.data;
 }

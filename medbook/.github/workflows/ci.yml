@@ -51,5 +51,8 @@ jobs:
           npm run db:migrate
           npm run db:seed
 
+      - name: Harness (cổng kiến trúc và truy vết)
+        run: npm run harness -- --static
+
       - name: Test
         run: npm test
